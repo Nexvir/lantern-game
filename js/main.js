@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const KEY='lantern-save-v1';
-const fresh=()=>({stage:'start',hounds:0,herbs:0,potions:2,coins:20,xp:0,lvl:1,blade:0,read:[],contract:0,golemDead:false,confront:false,ending:null,lamps:['village'],x:2,z:12,time:.3});
+const KEY='lantern-save-v2';
+const fresh=()=>({stage:'start',hounds:0,herbs:0,potions:2,coins:20,xp:0,lvl:1,blade:0,read:[],contract:0,golemDead:false,confront:false,ending:null,lamps:['village'],x:2,z:12,time:.3,wood:4,stone:0,meat:0,raids:0,army:[],wolf:{tamed:false,trust:0,step:0,freed:false,fedAt:0},village:{houses:0,walls:0,barracks:0,keep:0,market:0,garden:0,forge:0},child:0,grain:null,plan:null,captainDead:false,day:1,sens:1,low:false});
 let S=fresh();
 const P={hp:100,st:100,fo:100,yaw:Math.PI,atk:null,dodge:0,dx:0,dz:0,ward:0,inv:0,flameCd:0,walk:0,dead:false};
 let renderer,scene,camera,hero,sun,hemi,mapImg,started=false,paused=true,boss=null,clock=0;
@@ -12,7 +12,8 @@ const power=()=>18+S.blade*6+(S.lvl-1)*2;
 const need=()=>S.lvl*110;
 
 function save(){ if(!started) return; if(hero){ S.x=hero.position.x; S.z=hero.position.z; } try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
-function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); return d&&d.stage?Object.assign(fresh(),d):null; }catch(e){ return null; } }
+function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(!d){ const o=JSON.parse(localStorage.getItem('lantern-save-v1')); if(!o||!o.stage) return null; const m=Object.assign(fresh(),o); if(m.stage==='end') m.stage='rebuild'; return m; }
+    const f=fresh(); const m=Object.assign(f,d); m.wolf=Object.assign(fresh().wolf,d.wolf); m.village=Object.assign(fresh().village,d.village); return m; }catch(e){ return null; } }
 
 /* صدا */
 let ac=null;
@@ -21,23 +22,27 @@ function beep(f,d,type,v){ if(!ac) return; const o=ac.createOscillator(),g=ac.cr
 /* رابط */
 function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; $('toasts').appendChild(d); setTimeout(()=>d.remove(),3000); }
 function dialog(title,text,choices){
-  paused=true; for(const k in keys) keys[k]=false;
+  paused=true; for(const k in keys) keys[k]=false; if(document.pointerLockElement) document.exitPointerLock();
   const b=$('box'); b.innerHTML='<h2></h2><p></p><div class="choices"></div>'; b.querySelector('h2').textContent=title; b.querySelector('p').textContent=text;
   for(const c of choices){ const btn=document.createElement('button'); btn.textContent=c.t; btn.disabled=!!c.dis; btn.onclick=c.f; b.querySelector('.choices').appendChild(btn); }
   $('modal').classList.remove('hidden');
 }
-function closeModal(){ $('modal').classList.add('hidden'); $('box').innerHTML=''; paused=false; }
+function closeModal(){ $('modal').classList.add('hidden'); $('box').innerHTML=''; paused=false; lockMouse(); }
+function lockMouse(){ if(!started||matchMedia('(pointer:coarse)').matches) return; const c=$('game'); if(document.pointerLockElement!==c&&c.requestPointerLock){ try{ const r=c.requestPointerLock(); if(r&&r.catch) r.catch(()=>{}); }catch(e){} } }
 
 function drawMarkers(g,sc,tx){
   const dot=(x,z,c,r)=>{ const [a,b]=tx(x,z); g.fillStyle=c; g.beginPath(); g.arc(a,b,r*sc,0,7); g.fill(); };
   for(const l of W.lamps) if(S.lamps.includes(l.id)) dot(l.x,l.z,'#ffcf6a',3);
   for(const n of npcs) dot(n.x,n.z,'#7fd1ff',2.5);
   const t=stageTarget(); if(t) dot(t.x,t.z,'#ff5a3c',4.5);
+  if(S.wolf.tamed&&A.wolf) dot(A.wolf.x,A.wolf.z,'#ffa030',2.5);
+  for(const s of A.soldiers) dot(s.x,s.z,'#6fa8ff',1.6);
+  if(V.raid) for(const e of V.raid.list) if(e.hp>0) dot(e.x,e.z,'#ff2222',3);
   if(S.contract===1) dot(PLACES.quarry.x,PLACES.quarry.z,'#c77dff',4);
 }
 function openMap(){
   dialog('نقشه','برای سفر سریع، فانوس‌های روشن‌شده را از فهرست زیر انتخاب کن.',[
-    ...W.lamps.filter(l=>S.lamps.includes(l.id)).map(l=>({t:'سفر به '+l.name,f:()=>{ if(enemies.some(e=>e.aggro&&e.hp>0)){ toast('وسط مبارزه نمی‌شود'); return; } hero.position.set(l.x+2,W.height(l.x+2,l.z+2),l.z+2); closeModal(); save(); }})),
+    ...W.lamps.filter(l=>S.lamps.includes(l.id)).map(l=>({t:'سفر به '+l.name,f:()=>{ if(enemies.some(e=>e.aggro&&e.hp>0&&dist(e.x,e.z,hero.position.x,hero.position.z)<45)){ toast('وسط مبارزه نمی‌شود'); return; } hero.position.set(l.x+2,W.height(l.x+2,l.z+2),l.z+2); closeModal(); save(); }})),
     {t:'بستن',f:closeModal}]);
   const c=document.createElement('canvas'); c.id='map'; c.width=c.height=600; $('box').insertBefore(c,$('box').querySelector('.choices'));
   const g=c.getContext('2d'), tx=(x,z)=>[(x+W.HALF)/W.SIZE*600,(z+W.HALF)/W.SIZE*600];
@@ -47,14 +52,19 @@ function openMap(){
 }
 function openJournal(){
   dialog('دفترچه فانوس‌دار',[
-    'سطح '+S.lvl+' · تجربه '+S.xp+'/'+need()+' · آسیب '+power(),
-    'سکه '+S.coins+' · مه‌گل '+S.herbs+' · معجون '+S.potions,
+    'سطح '+S.lvl+' · تجربه '+S.xp+'/'+need()+' · آسیب '+power()+' · روز '+S.day,
+    'سکه '+S.coins+' · هیزم '+S.wood+' · سنگ '+S.stone+' · گوشت '+S.meat+' · مه‌گل '+S.herbs+' · معجون '+S.potions,
+    'سرباز '+S.army.length+'/'+A.cap()+(S.wolf.tamed?' · گرگ: زغال':''),
     'مأموریت: '+STAGES[S.stage],
     S.read.length?'آنچه خوانده‌ام: '+S.read.map(i=>STONE_TEXT[i]).join(' '):'',
-    'نکته: وقتی دشمن سرخ می‌شود، جاخالی بده یا سپر بزن. شب‌ها هیولاها قوی‌ترند.'].filter(Boolean).join('\n'),
-    [{t:'بستن',f:closeModal},{t:'بازی را از نو شروع کن',f:()=>dialog('مطمئنی؟','ذخیره پاک می‌شود.',[{t:'بله، پاک کن',f:()=>{ try{localStorage.removeItem(KEY);}catch(e){} started=false; location.reload(); }},{t:'نه',f:closeModal}])}]);
+    'کلیدها: B دیوان روستا · G سربازان · H گرگ بمان/بیا · Z زوزه'].filter(Boolean).join('\n'),
+    [{t:'بستن',f:closeModal},
+     {t:'حساسیت موس: '+S.sens.toFixed(1)+' (تغییر)',f:()=>{ S.sens=S.sens>=2?.5:S.sens+.25; save(); openJournal(); }},
+     {t:'گرافیک: '+(S.low?'سبک':'کامل')+' (تغییر)',f:()=>{ S.low=!S.low; applyQuality(); save(); openJournal(); }},
+     {t:'بازی را از نو شروع کن',f:()=>dialog('مطمئنی؟','ذخیره پاک می‌شود.',[{t:'بله، پاک کن',f:()=>{ try{localStorage.removeItem(KEY);localStorage.removeItem('lantern-save-v1');}catch(e){} started=false; location.reload(); }},{t:'نه',f:closeModal}])}]);
   $('box').querySelector('p').style.whiteSpace='pre-line';
 }
+function applyQuality(){ renderer.setPixelRatio(S.low?1:Math.min(devicePixelRatio,1.5)); sun.castShadow=!S.low; resize(); }
 
 /* دشمن‌ها */
 function spawn(kind,x,z){
@@ -68,19 +78,23 @@ function populate(){
   for(let i=0;i<9;i++) spawn('hound',F.x+Math.cos(i*2.4)*(12+i*6),F.z+Math.sin(i*2.4)*(12+i*6)*.6+8);
   for(let i=0;i<7;i++) spawn('drowned',M.x+Math.cos(i*2.1)*(32+i*5),M.z+Math.sin(i*2.1)*(32+i*5));
   spawn('hound',-120,25); spawn('hound',-135,48); spawn('drowned',-192,58);
+  const D=PLACES.den,C=PLACES.camp;
+  if(!S.wolf.tamed) for(let i=0;i<3;i++) spawn('hound',D.x+Math.cos(i*2)*11,D.z+9+Math.sin(i*2)*5);
+  for(let i=0;i<4;i++) spawn('ashen',C.x+Math.cos(i*1.6)*9,C.z+Math.sin(i*1.6)*9);
+  if(!S.captainDead) spawn('captain',C.x,C.z+6);
   if(!S.golemDead) spawn('golem',PLACES.quarry.x,PLACES.quarry.z+8);
 }
 function spawnBoss(){ if(boss) return; boss=spawn('mother',PLACES.marsh.x+6,PLACES.marsh.z); boss.aggro=true; boss.cool=2; toast('سوگوارِ مرداب برخاست'); beep(70,1.2,'sawtooth',.15); }
 
 function levelCheck(){ while(S.xp>=need()){ S.xp-=need(); S.lvl++; P.hp=maxHp(); toast('سطح '+S.lvl+'!'); beep(700,.4,'triangle'); } }
-function hurtEnemy(e,d,stun){
+function hurtEnemy(e,d,stun,src){
   if(e.hp<=0) return; e.hp-=d; e.flash=.15; e.aggro=true; e.last=clock; if(stun&&!e.k.elite){ e.stun=stun; e.wind=0; }
-  beep(180,.1,'square'); P.target=e;
+  if(src!=='ally'){ beep(180,.1,'square'); P.target=e; }
   if(e.hp<=0){
-    scene.remove(e.m); e.respawn=80; S.xp+=e.k.xp; S.coins+=e.k.coin; toast(e.k.name+' از پا افتاد (+'+e.k.coin+' سکه)'); levelCheck();
+    scene.remove(e.m); e.respawn=80; S.xp+=src==='ally'?Math.ceil(e.k.xp*.6):e.k.xp; if(e.kind==='hound'){ S.meat++; } if(e.kind==='captain'){ S.captainDead=true; const show=()=>paused?setTimeout(show,500):readCamp(); setTimeout(show,600); } S.coins+=e.k.coin; toast(e.k.name+' از پا افتاد (+'+e.k.coin+' سکه)'); levelCheck();
     if(e.kind==='hound'&&S.stage==='hounds'){ S.hounds++; if(S.hounds>=4) setStage('houndsDone'); }
     if(e.kind==='golem'){ S.golemDead=true; if(S.contract===1) S.contract=2; }
-    if(e.kind==='mother'){ boss=null; enemies.splice(enemies.indexOf(e),1); S.ending='slain'; finish(); }
+    if(e.kind==='mother'){ boss=null; enemies.splice(enemies.indexOf(e),1); S.ending='slain'; finishAct1(); }
     save();
   }
 }
@@ -89,8 +103,8 @@ function hurtPlayer(d){
   if(P.ward>0){ P.ward=0; beep(1200,.3); toast('سپر نور ضربه را گرفت'); return; }
   P.hp-=d; P.inv=.5; $('vignette').classList.add('hurt'); setTimeout(()=>$('vignette').classList.remove('hurt'),200); beep(90,.25,'sawtooth',.12);
   if(P.hp<=0){ P.hp=0; P.dead=true;
-    for(const e of enemies.slice()){ if(e.kind==='mother'){ scene.remove(e.m); enemies.splice(enemies.indexOf(e),1); boss=null; } else if(e.hp>0){ e.aggro=false; e.hp=e.k.hp; e.x=e.home.x; e.z=e.home.z; e.wind=0; } }
-    dialog('فانوس خاموش شد','کنار آخرین فانوس بیدار می‌شوی.',[{t:'برخیز',f:()=>{ const l=W.lamps.filter(l=>S.lamps.includes(l.id)).sort((a,b)=>dist(a.x,a.z,hero.position.x,hero.position.z)-dist(b.x,b.z,hero.position.x,hero.position.z))[0]; hero.position.set(l.x+2,0,l.z+2); P.hp=maxHp(); P.dead=false; P.atk=null; closeModal(); save(); }}]);
+    for(const e of enemies.slice()){ if(e.kind==='mother'){ scene.remove(e.m); enemies.splice(enemies.indexOf(e),1); boss=null; } else if(e.hp>0&&!e.raid){ e.aggro=false; e.hp=e.k.hp; e.x=e.home.x; e.z=e.home.z; e.wind=0; } }
+    dialog('فانوس خاموش شد','کنار آخرین فانوس بیدار می‌شوی.',[{t:'برخیز',f:()=>{ const l=W.lamps.filter(l=>S.lamps.includes(l.id)).sort((a,b)=>dist(a.x,a.z,hero.position.x,hero.position.z)-dist(b.x,b.z,hero.position.x,hero.position.z))[0]; hero.position.set(l.x+2,W.height(l.x+2,l.z+2),l.z+2); P.hp=maxHp(); P.dead=false; P.atk=null; closeModal(); save(); }}]);
   }
 }
 const angleTo=(x,z)=>Math.atan2(x-hero.position.x,z-hero.position.z);
@@ -101,6 +115,7 @@ function act(a){
   if(!started) return;
   if(a==='map'){ if(!paused) openMap(); else if($('map')) closeModal(); return; }
   if(a==='journal'){ if(!paused) openJournal(); return; }
+  if(a==='build'){ if(!paused){ if(dist(hero.position.x,hero.position.z,0,0)<WALL_R) V.menu(); else toast('دیوان روستا فقط داخل دهکده'); } return; }
   if(paused||P.dead) return;
   if((a==='light'||a==='heavy')&&!P.atk&&P.dodge<=0){
     const cost=a==='light'?12:30; if(P.st<cost) return; P.st-=cost;
@@ -115,6 +130,9 @@ function act(a){
   }
   if(a==='ward'&&P.fo>=35&&P.ward<=0){ P.fo-=35; P.ward=5; beep(880,.3); }
   if(a==='potion'){ if(S.potions<=0) toast('معجون نداری'); else if(P.hp<maxHp()){ S.potions--; P.hp=Math.min(maxHp(),P.hp+60); toast('معجون نوشیدی'); beep(600,.3); save(); } }
+  if(a==='army'){ if(!S.army.length) toast('هنوز سربازی نداری'); else { A.follow=!A.follow; toast(A.follow?'سربازان: دنبالم بیایید (۴ نفر)':'سربازان: سر پست'); } }
+  if(a==='wolf'&&S.wolf.tamed){ A.wolf.stay=!A.wolf.stay; toast(A.wolf.stay?'زغال: بمان':'زغال: بیا'); }
+  if(a==='howl') A.howl();
   if(a==='use'){ const i=interaction(); if(i) i.f(); }
 }
 function particle(x,y,z,vx,vy,vz,color,life){ const m=new THREE.Mesh(particle.g||(particle.g=new THREE.OctahedronGeometry(.22)),new THREE.MeshBasicMaterial({color})); m.position.set(x,y,z); scene.add(m); fx.push({m,vx,vy,vz,life}); }
@@ -124,6 +142,16 @@ function interaction(){
   for(const n of npcs) if(dist(x,z,n.x,n.z)<3.6) return {label:'گفت‌وگو با '+n.name,f:()=>talk(n.id)};
   for(const h of W.herbs) if(h.g.visible&&dist(x,z,h.x,h.z)<2.6) return {label:'چیدن مه‌گل',f:()=>{ h.g.visible=false; h.t=120; S.herbs++; beep(760,.15); toast('مه‌گل: '+S.herbs); save(); }};
   for(const s of W.stones) if(dist(x,z,s.x,s.z)<3.4) return {label:'خواندن سنگ‌نوشته',f:()=>readStone(s.i)};
+  if(dist(x,z,V.board.x,V.board.z)<3.6) return {label:'دیوان روستا (ساخت و ارتقا)',f:V.menu};
+  for(const n of W.nodes) if(n.g.visible&&dist(x,z,n.x,n.z)<3.2) return {label:n.type==='wood'?'برداشتن هیزم':'کندن سنگ',f:()=>{ n.g.visible=false; n.t=90; const q=3+Math.floor(Math.random()*3); S[n.type]+=q; beep(n.type==='wood'?200:120,.2,'square'); toast((n.type==='wood'?'هیزم':'سنگ')+' +'+q); save(); }};
+  const w=A.wolf;
+  if(S.stage==='wolf'&&S.wolf.step&&!S.wolf.tamed&&w&&dist(x,z,w.x,w.z)<4.5){
+    if(enemies.some(e=>e.hp>0&&dist(e.x,e.z,w.x,w.z)<18)) return {label:'اول سگ‌ها را دور کن',f:()=>toast('سگ‌ها هنوز اطراف کنام‌اند')};
+    if(!S.wolf.freed) return {label:'باز کردن تله',f:()=>{ S.wolf.freed=true; beep(150,.3,'square'); toast('تله باز شد. زغال غرید ولی نرفت.'); save(); }};
+    return {label:'دادن گوشت (آرام)',f:()=>{ if(S.meat<1){ toast('گوشت نداری؛ سگ مه شکار کن'); return; } if(clock-S.wolf.fedAt<8&&clock>=S.wolf.fedAt){ toast('صبر کن؛ هنوز مشکوک است'); return; } S.meat--; S.wolf.trust++; S.wolf.fedAt=clock; beep(350,.5,'triangle');
+      if(S.wolf.trust>=3){ S.wolf.tamed=true; dialog('زغال','گرگ پوزه‌اش را روی فانوس گذاشت و چشم‌هایش را بست. حالا همراه توست.\nH: بمان/بیا · Z: زوزه',[{t:'خوش آمدی.',f:closeModal}]); } else toast('اعتماد '+S.wolf.trust+'/3 — کمی صبر کن'); save(); }};
+  }
+  if(S.child===1&&A.child&&dist(x,z,A.child.position.x,A.child.position.z)<3.5) return {label:'نیکی',f:()=>dialog('نیکی','سنگ‌ها گفتند تو می‌آیی. مامان نگران شده؟',[{t:'برویم خانه.',f:()=>{ S.child=2; A.child.visible=false; closeModal(); save(); }}])};
   if(S.stage==='boss'&&!boss&&dist(x,z,PLACES.marsh.x,PLACES.marsh.z)<15) return {label:'فانوس را بالا بگیر',f:meetMother};
   return null;
 }
@@ -137,7 +165,7 @@ function moveVec(){
 
 function updatePlayer(dt){
   const p=hero.position,u=hero.userData;
-  P.inv=Math.max(0,P.inv-dt); P.ward=Math.max(0,P.ward-dt); P.flameCd-=dt;
+  P.inv=Math.max(0,P.inv-dt); if(!document.pointerLockElement&&mouse.edge) cam.yaw-=mouse.edge*dt*2.2; P.ward=Math.max(0,P.ward-dt); P.flameCd-=dt;
   const m=moveVec(), sprint=(keys.ShiftLeft||keys.ShiftRight||Math.hypot(stick.x,stick.y)>.95)&&P.st>1&&m.len>0;
   if(P.dodge>0){ P.dodge-=dt; p.x+=P.dx*22*dt; p.z+=P.dz*22*dt; u.body.rotation.x=(1-P.dodge/.36)*Math.PI*2; u.body.position.y=.4; }
   else {
@@ -148,7 +176,7 @@ function updatePlayer(dt){
   }
   const inCombat=enemies.some(e=>e.aggro&&e.hp>0);
   if(sprint&&inCombat) P.st-=14*dt; else if(!P.atk) P.st=Math.min(100,P.st+28*dt);
-  P.fo=Math.min(100,P.fo+9*dt); if(!inCombat) P.hp=Math.min(maxHp(),P.hp+1.5*dt);
+  P.fo=Math.min(100,P.fo+9*dt); if(!enemies.some(e=>e.aggro&&e.hp>0&&dist(e.x,e.z,p.x,p.z)<40)) P.hp=Math.min(maxHp(),P.hp+2*dt);
   W.resolve(p,.55); p.y=Math.max(-.6,W.height(p.x,p.z)); hero.rotation.y=P.yaw;
   const swing=m.len>0?Math.sin(P.walk)*.7:0; u.legs[0].rotation.x=swing; u.legs[1].rotation.x=-swing; u.arms[1].rotation.x=swing*.7;
   u.arms[0].rotation.set(-swing*.4,0,0);
@@ -164,56 +192,84 @@ function updatePlayer(dt){
     if(!lit&&dist(p.x,p.z,l.x,l.z)<5){ S.lamps.push(l.id); toast('فانوس راه روشن شد: '+l.name); beep(660,.5); save(); } }
 }
 
+function pickTarget(e){
+  const p=hero.position; let best=null,bd=1e9;
+  const consider=(x,z,t,bias)=>{ const d=dist(e.x,e.z,x,z)+bias; if(d<bd){ bd=d; best=t; best.x=x; best.z=z; best.d=dist(e.x,e.z,x,z); } };
+  consider(p.x,p.z,{hurt:hurtPlayer},0);
+  for(const s of A.soldiers) consider(s.x,s.z,{hurt:n=>s.hurt(n)},1);
+  if(S.wolf.tamed&&A.wolf&&A.wolf.down<=0) consider(A.wolf.x,A.wolf.z,{hurt:n=>A.wolf.hurt(n)},2);
+  return best;
+}
 function updateEnemies(dt,night){
   const p=hero.position;
   for(const e of enemies.slice()){
-    if(e.hp<=0){ e.respawn-=dt; if(e.respawn<=0&&!e.k.elite&&dist(p.x,p.z,e.home.x,e.home.z)>60){ e.hp=e.k.hp; e.x=e.home.x; e.z=e.home.z; e.aggro=false; scene.add(e.m); } continue; }
-    const d=dist(e.x,e.z,p.x,p.z); e.m.visible=d<170; if(d>170) continue;
+    if(e.hp<=0){ if(e.raid) continue; e.respawn-=dt; if(e.respawn<=0&&!e.k.elite&&dist(p.x,p.z,e.home.x,e.home.z)>60){ e.hp=e.k.hp; e.x=e.home.x; e.z=e.home.z; e.aggro=false; scene.add(e.m); } continue; }
+    const dp=dist(e.x,e.z,p.x,p.z); e.m.visible=dp<190; if(dp>190&&!e.raid) continue;
     const u=e.m.userData; e.flash-=dt; e.stun-=dt; e.cool-=dt;
-    const safe=dist(p.x,p.z,0,0)<44;
-    if(!e.aggro&&d<(night?22:16)&&!safe) e.aggro=true;
-    if(e.aggro&&(safe||(!e.k.elite&&d>48)||(e.kind==='golem'&&dist(e.x,e.z,e.home.x,e.home.z)>55))){ e.aggro=false; e.wind=0; e.hp=e.k.hp; }
-    let tx=e.wx,tz=e.wz,sp=e.k.speed*.3;
-    if(e.aggro){ tx=p.x; tz=p.z; sp=e.k.speed; }
-    else { if(dist(e.x,e.z,e.wx,e.wz)<1||Math.random()<dt*.15){ e.wx=e.home.x+(Math.random()-.5)*18; e.wz=e.home.z+(Math.random()-.5)*18; } if(e.kind==='golem') sp=0; }
+    let T=pickTarget(e), gate=null;
+    const safe=!e.raid&&dist(p.x,p.z,0,0)<WALL_R;
+    if(e.raid){
+      e.aggro=true; const inside=Math.hypot(e.x,e.z)<WALL_R-2;
+      if(T.d>13||(!inside&&V.gates.length&&Math.hypot(T.x,T.z)<WALL_R+1)){ gate=!inside&&V.gates.find(g=>Math.abs(diff(g.ang,e.angle))<.1);
+        if(gate&&gate.hp>0){ const g=gate; T={x:g.x,z:g.z,d:dist(e.x,e.z,g.x,g.z),hurt:n=>{ g.hp-=n; beep(100,.2,'square'); if(g.hp<=0) toast('دروازه شکست!'); }}; }
+        else { const q=!inside&&V.gates.length?V.gates.find(g=>Math.abs(diff(g.ang,e.angle))<.1):null; const tx=q&&Math.hypot(e.x,e.z)>WALL_R+1?q.x:0,tz=q&&Math.hypot(e.x,e.z)>WALL_R+1?q.z:0;
+          T={x:tx,z:tz,d:dist(e.x,e.z,tx,tz),hurt:n=>{ V.integrity-=n*.3; beep(80,.2,'square'); }}; } }
+    } else {
+      if(!e.aggro&&T.d<(night?22:16)&&!safe) e.aggro=true;
+      const home=dist(e.x,e.z,e.home.x,e.home.z);
+      if(e.aggro&&(safe||(!e.k.elite&&T.d>48)||(e.k.elite&&e.kind!=='mother'&&home>55))){ e.aggro=false; e.wind=0; e.hp=e.k.hp; }
+    }
+    let tx=e.wx,tz=e.wz,sp=e.k.speed*.3; const d=T.d;
+    if(e.aggro){ tx=T.x; tz=T.z; sp=e.k.speed; }
+    else { if(dist(e.x,e.z,e.wx,e.wz)<1||Math.random()<dt*.15){ e.wx=e.home.x+(Math.random()-.5)*18; e.wz=e.home.z+(Math.random()-.5)*18; } if(e.k.elite) sp=0; }
     let moving=false;
     if(e.stun<=0){
       if(e.wind>0){ e.wind-=dt; u.arms.forEach(a=>a.rotation.x=-2.3); u.body.position.z=-.25;
-        if(e.wind<=0){ e.cool=e.k.cool; u.body.position.z=.6; const slam=e.kind==='golem';
-          if(d<e.k.range+1&&(slam||Math.abs(diff(Math.atan2(p.x-e.x,p.z-e.z),e.m.rotation.y))<1.3)) hurtPlayer(e.k.dmg*(night?1.3:1));
-          if(slam){ beep(60,.5,'square',.15); for(let i=0;i<24;i++){ const a=i/24*6.28; particle(e.x,e.m.position.y+.4,e.z,Math.cos(a)*11,2,Math.sin(a)*11,0xb8a88c,.4); } } }
+        if(e.wind<=0){ e.cool=e.k.cool; u.body.position.z=.6; const slam=e.kind==='golem'||e.kind==='warlord', dmg=e.k.dmg*(night?1.3:1);
+          if(slam){ beep(60,.5,'square',.15); const hit=e.k.range+1.2; if(dp<hit) hurtPlayer(dmg); for(const s of A.soldiers.slice()) if(dist(e.x,e.z,s.x,s.z)<hit) s.hurt(dmg);
+            for(let i=0;i<24;i++){ const a=i/24*6.28; particle(e.x,e.m.position.y+.4,e.z,Math.cos(a)*11,2,Math.sin(a)*11,0xb8a88c,.4); } }
+          if(d<e.k.range+1.4&&!(slam&&T.hurt===hurtPlayer)&&(slam||Math.abs(diff(Math.atan2(T.x-e.x,T.z-e.z),e.m.rotation.y))<1.3)) T.hurt(dmg); }
       } else {
         u.body.position.z*=.85; u.arms.forEach(a=>a.rotation.x*=.85);
-        if(d>.01&&e.aggro) e.m.rotation.y=Math.atan2(p.x-e.x,p.z-e.z);
+        if(d>.01&&e.aggro) e.m.rotation.y=Math.atan2(T.x-e.x,T.z-e.z);
         const dx=tx-e.x,dz=tz-e.z,l=Math.hypot(dx,dz);
-        if(e.aggro&&d<e.k.range){ if(e.cool<=0){ e.wind=e.k.wind; beep(250,.15,'sine',.05); } }
-        else if(l>1&&sp>0){ const pos={x:e.x+dx/l*sp*dt,z:e.z+dz/l*sp*dt}; W.resolve(pos,e.k.r*.6); e.x=pos.x; e.z=pos.z; moving=true; if(!e.aggro) e.m.rotation.y=Math.atan2(dx,dz); }
+        if(e.aggro&&d<e.k.range+(gate?1:0)){ if(e.cool<=0){ e.wind=e.k.wind; beep(250,.15,'sine',.04); } }
+        else if(l>1&&sp>0){ const pos={x:e.x+dx/l*sp*dt,z:e.z+dz/l*sp*dt}; if(!e.raid||Math.hypot(pos.x,pos.z)>WALL_R+6) W.resolve(pos,e.k.r*.6); e.x=pos.x; e.z=pos.z; moving=true; if(!e.aggro) e.m.rotation.y=Math.atan2(dx,dz); }
         for(const o of enemies){ if(o===e||o.hp<=0) continue; const q=dist(e.x,e.z,o.x,o.z); if(q<1.6&&q>.01){ e.x+=(e.x-o.x)/q*dt*3; e.z+=(e.z-o.z)/q*dt*3; } }
       }
     }
     if(moving) e.walk+=dt*sp*1.8;
     u.legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(e.walk+(i%3?3.14:0))*.6:0);
     e.m.position.set(e.x,Math.max(u.float?0:-.5,W.height(e.x,e.z))+(u.float?.3+Math.sin(clock*2+e.home.x)*.2:0),e.z);
-    const c=e.flash>0?0xffffff:e.wind>0?0xaa1500:e.stun>0?0x334466:0x000000; e.mats.forEach(m=>m.emissive.setHex(c));
+    const c=e.flash>0?0x777777:e.wind>0?0x660800:e.stun>0?0x0a1430:0x000000; e.mats.forEach(m=>m.emissive.setHex(c));
   }
 }
 
-const skyDay=new THREE.Color(0x8fa9b8), skyDusk=new THREE.Color(0xb5653f), skyNight=new THREE.Color(0x0c1424);
+const C3=(h)=>lin(h);
 function updateSky(dt){
-  S.time=(S.time+dt/420)%1; const s=Math.sin(S.time*Math.PI*2), day=smooth(-.2,.35,s), dusk=Math.max(0,1-Math.abs(s)*3.2);
-  const sky=skyNight.clone().lerp(skyDay,day).lerp(skyDusk,dusk*.7);
+  const before=S.time; S.time=(S.time+dt/480)%1;
+  if(dt&&S.time<before){ S.day++; V.newDay(); if(['scout','warn','end'].includes(S.stage)) S.raidDue=S.day%2===0; }
+  if(dt&&S.raidDue&&S.time>.55&&!V.raid){ S.raidDue=false; V.startRaid('random'); }
+  const s=Math.sin(S.time*Math.PI*2),day=smooth(-.2,.35,s),dusk=Math.max(0,1-Math.abs(s)*3.2);
+  const top=C3(0x070d1c).lerp(C3(0x4478b8),day), hor=C3(0x18233a).lerp(C3(0xbfd0d8),day).lerp(C3(0xe08850),dusk*.75);
   const inMarsh=smooth(110,50,dist(hero.position.x,hero.position.z,PLACES.marsh.x,PLACES.marsh.z))*(S.ending?0:1);
-  sky.lerp(new THREE.Color(0x4d6152),inMarsh*.6*(.3+day*.7));
-  scene.background=sky; scene.fog.color.copy(sky); scene.fog.near=45-inMarsh*30; scene.fog.far=230-inMarsh*140;
-  sun.intensity=.15+day*.8; hemi.intensity=.35+day*.4; hero.userData.light.intensity=.3+(1-day)*1.5;
-  sun.position.set(Math.cos(S.time*6.28)*80,40+Math.max(0,s)*80,40);
+  const fog=C3(0x5d7260); hor.lerp(fog,inMarsh*.7*(.3+day*.7)); top.lerp(fog,inMarsh*.5);
+  GFX.u.top.value.copy(top); GFX.u.hor.value.copy(hor);
+  scene.fog.color.copy(hor); scene.fog.near=60-inMarsh*40; scene.fog.far=300-inMarsh*200;
+  const az=S.time*6.283, dir=new THREE.Vector3(Math.cos(az)*.7,Math.max(.22,s),.45).normalize();
+  GFX.u.sunDir.value.copy(dir); GFX.u.sunCol.value.copy(C3(s>-.05?0xfff0c0:0x8899cc)); 
+  sun.color.copy(C3(0x7f9ad0).lerp(C3(0xfff1d8),day).lerp(C3(0xffa860),dusk*.6)); sun.intensity=.5+day*1.9; hemi.intensity=.35+day*.3;
+  GFX.setEnv(.18+day*.5);
+  const p=hero.position; sun.position.set(p.x+dir.x*90,p.y+dir.y*90,p.z+dir.z*90); sun.target.position.copy(p);
+  GFX.sky.position.copy(p); GFX.stars.position.copy(p); GFX.stars.material.opacity=1-day;
+  hero.userData.light.intensity=.4+(1-day)*1.8;
   return day<.35;
 }
 
 function updateHud(night){
   $('hpFill').style.width=P.hp/maxHp()*100+'%'; $('hpText').textContent=Math.ceil(P.hp)+' / '+maxHp();
   $('stFill').style.width=Math.max(0,P.st)+'%'; $('foFill').style.width=P.fo+'%';
-  $('meta').textContent='سطح '+S.lvl+' · '+S.coins+' سکه · معجون '+S.potions+' · مه‌گل '+S.herbs+' · '+(night?'☾ شب':'☀ روز');
+  $('meta').textContent='سطح '+S.lvl+' · '+S.coins+' سکه · معجون '+S.potions+' · مه‌گل '+S.herbs+' · هیزم '+S.wood+' · سنگ '+S.stone+' · گوشت '+S.meat+' · سرباز '+S.army.length+' · '+(night?'☾ شب':'☀ روز');
   const q=questText(); if($('quest').innerHTML!==q) $('quest').innerHTML=q;
   const t=P.target&&P.target.hp>0&&P.target.aggro?P.target:enemies.find(e=>e.aggro&&e.hp>0&&e.k.elite);
   $('enemyBar').classList.toggle('hidden',!t); if(t){ $('enemyName').textContent=t.k.name; $('enemyFill').style.width=t.hp/t.k.hp*100+'%'; }
@@ -229,6 +285,13 @@ function updateHud(night){
   g.save(); g.translate(80,80); g.rotate(Math.PI-P.yaw); g.fillStyle='#fff'; g.beginPath(); g.moveTo(0,-7); g.lineTo(5,5); g.lineTo(-5,5); g.fill(); g.restore();
 }
 
+/* دوربین داخل درخت یا دیوار نرود */
+function clearDistance(p,cp){
+  for(let d=3;d<cam.d;d+=.7){ const x=p.x+Math.sin(cam.yaw)*cp*d,z=p.z+Math.cos(cam.yaw)*cp*d,y=p.y+2+Math.sin(cam.pitch)*d;
+    if(y-W.height(x,z)>7) break; const list=W.colliders.get(Math.floor(x/10)+','+Math.floor(z/10));
+    if(list&&list.some(c=>dist(x,z,c.x,c.z)<c.r+1.1)) return Math.max(3.5,d-.7); }
+  return cam.d;
+}
 let last=0;
 function loop(ts){
   requestAnimationFrame(loop);
@@ -236,13 +299,14 @@ function loop(ts){
   let night=false;
   if(started){
     if(!paused){ clock+=dt; night=updateSky(dt); updatePlayer(dt); updateEnemies(dt,night);
-      for(const h of W.herbs) if(!h.g.visible&&(h.t-=dt)<=0) h.g.visible=true;
+      for(const h of W.herbs.concat(W.nodes)) if(!h.g.visible&&(h.t-=dt)<=0) h.g.visible=true;
+      A.update(dt); V.update(dt); storyTick();
       for(let i=fx.length-1;i>=0;i--){ const f=fx[i]; f.life-=dt; f.m.position.x+=f.vx*dt; f.m.position.y+=f.vy*dt; f.m.position.z+=f.vz*dt; if(f.life<=0){ scene.remove(f.m); f.m.material.dispose(); fx.splice(i,1); } }
-      W.water.position.y=Math.sin(clock*.8)*.06;
+      W.water.position.y=Math.sin(clock*.8)*.06; W.uTime.value=clock; W.waterNormal.offset.set(clock*.02,clock*.013);
     } else night=updateSky(0);
     updateHud(night);
-    const p=hero.position, cp=Math.cos(cam.pitch);
-    camera.position.set(p.x+Math.sin(cam.yaw)*cp*cam.d,p.y+2+Math.sin(cam.pitch)*cam.d,p.z+Math.cos(cam.yaw)*cp*cam.d);
+    const p=hero.position, cp=Math.cos(cam.pitch), cd=clearDistance(p,cp);
+    camera.position.set(p.x+Math.sin(cam.yaw)*cp*cd,p.y+2+Math.sin(cam.pitch)*cd,p.z+Math.cos(cam.yaw)*cp*cd);
     camera.position.y=Math.max(camera.position.y,W.height(camera.position.x,camera.position.z)+1);
     camera.lookAt(p.x,p.y+2,p.z);
   }
@@ -251,19 +315,28 @@ function loop(ts){
 
 /* ورودی‌ها */
 const stick={x:0,y:0,id:null};
+const mouse={x:null,y:null,edge:0};
+function look(dx,dy){ const k=S.sens||1; cam.yaw-=dx*.0032*k; cam.pitch=Math.max(.05,Math.min(1.15,cam.pitch+dy*.0024*k)); }
 function bindInput(){
   const cv=$('game'); let drag=null;
-  const KEYMAP={Space:'dodge',KeyQ:'flame',KeyE:'ward',KeyR:'potion',KeyF:'use',KeyM:'map',KeyJ:'journal',KeyK:'light',KeyL:'heavy'};
-  addEventListener('keydown',e=>{ if(e.code==='Escape'&&!P.dead&&started&&paused){ if($('map')||$('box').querySelector('h2').textContent==='دفترچه فانوس‌دار') closeModal(); return; }
+  const KEYMAP={Space:'dodge',KeyQ:'flame',KeyE:'ward',KeyR:'potion',KeyF:'use',KeyM:'map',KeyJ:'journal',KeyB:'build',KeyG:'army',KeyH:'wolf',KeyZ:'howl',KeyK:'light',KeyL:'heavy'};
+  addEventListener('keydown',e=>{ if(e.code==='Escape'&&!P.dead&&started&&paused){ const h=$('box').querySelector('h2'); if($('map')||(h&&['دفترچه فانوس‌دار','دیوان روستا'].includes(h.textContent))) closeModal(); return; }
     keys[e.code]=true; if(KEYMAP[e.code]&&!e.repeat){ e.preventDefault(); act(KEYMAP[e.code]); } });
   addEventListener('keyup',e=>keys[e.code]=false);
-  addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; });
+  addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; mouse.edge=0; });
   cv.addEventListener('contextmenu',e=>e.preventDefault());
-  cv.addEventListener('pointerdown',e=>{ drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0,btn:e.button,touch:e.pointerType==='touch'}; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove',e=>{ if(!drag||drag.id!==e.pointerId) return; const dx=e.clientX-drag.x,dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY; drag.moved+=Math.abs(dx)+Math.abs(dy);
-    cam.yaw-=dx*.006; cam.pitch=Math.max(.08,Math.min(1.1,cam.pitch+dy*.004)); });
-  cv.addEventListener('pointerup',e=>{ if(drag&&drag.id===e.pointerId){ if(drag.moved<8&&!drag.touch) act(drag.btn===2?'heavy':'light'); drag=null; } });
-  cv.addEventListener('wheel',e=>{ cam.d=Math.max(6,Math.min(20,cam.d+Math.sign(e.deltaY))); },{passive:true});
+  /* موس: چرخش دوربین فقط با حرکت دادن. با کلیک اول قفل می‌شود؛ اگر قفل ممکن نبود، همان حرکت آزاد کار می‌کند */
+  document.addEventListener('mousemove',e=>{ if(!started||paused) return;
+    if(document.pointerLockElement===cv){ look(e.movementX,e.movementY); mouse.x=null; return; }
+    if(e.target!==cv){ mouse.x=null; mouse.edge=0; return; }
+    if(mouse.x!==null) look(e.clientX-mouse.x,e.clientY-mouse.y);
+    mouse.x=e.clientX; mouse.y=e.clientY; const f=e.clientX/innerWidth; mouse.edge=f>.96?1:f<.04?-1:0; });
+  document.addEventListener('mouseleave',()=>{ mouse.x=null; });
+  cv.addEventListener('mousedown',e=>{ if(!started||paused||matchMedia('(pointer:coarse)').matches) return; lockMouse(); if(e.button===0) act('light'); if(e.button===2) act('heavy'); });
+  cv.addEventListener('pointerdown',e=>{ if(e.pointerType!=='touch') return; drag={id:e.pointerId,x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove',e=>{ if(!drag||drag.id!==e.pointerId) return; look((e.clientX-drag.x)*2,(e.clientY-drag.y)*1.6); drag.x=e.clientX; drag.y=e.clientY; });
+  cv.addEventListener('pointerup',()=>drag=null);
+  cv.addEventListener('wheel',e=>{ cam.d=Math.max(6,Math.min(24,cam.d+Math.sign(e.deltaY))); },{passive:true});
   document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('pointerdown',e=>{ e.preventDefault(); act(b.dataset.act); }));
   const st=$('stick'), knob=st.querySelector('b');
   const mv=e=>{ const r=st.getBoundingClientRect(); let x=(e.clientX-r.left-60)/50,y=(e.clientY-r.top-60)/50; const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} stick.x=x; stick.y=y; knob.style.transform=`translate(${x*36}px,${y*36}px)`; };
@@ -277,7 +350,8 @@ function resize(){ renderer.setSize(innerWidth,innerHeight,false); camera.aspect
 
 function begin(data){
   S=data; try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
-  hero.position.set(S.x,W.height(S.x,S.z),S.z); populate(); P.hp=maxHp(); started=true; paused=false;
+  hero.position.set(S.x,W.height(S.x,S.z),S.z); V.rebuildAll(); populate(); A.sync(); A.makeWolf(); P.hp=maxHp(); started=true; paused=false; applyQuality(); lockMouse();
+  A.child=humanoid({cloth:0xc87a9a,hair:0x222222}); A.child.scale.setScalar(.65); const r=PLACES.ruins; A.child.position.set(r.x+3,W.height(r.x+3,r.z-14),r.z-14); scene.add(A.child); A.child.visible=S.child<2;
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden');
   if(matchMedia('(pointer:coarse)').matches) $('touch').classList.remove('hidden');
   if(S.stage==='start') toast('با کدخدا حرف بزن (نقطه سرخ روی نقشه)');
@@ -287,10 +361,14 @@ function begin(data){
   if(!window.THREE){ $('err').textContent='کتابخانه three.js بارگیری نشد. اینترنت را بررسی کن و صفحه را دوباره باز کن.'; return; }
   try{ renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:true}); }catch(e){ $('err').textContent='مرورگر از WebGL پشتیبانی نمی‌کند.'; return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-  scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x8fa9b8,45,230); scene.background=new THREE.Color(0x8fa9b8);
-  camera=new THREE.PerspectiveCamera(62,1,.5,700);
-  hemi=new THREE.HemisphereLight(0xbcd0e0,0x3a3424,.7); sun=new THREE.DirectionalLight(0xfff0d0,.8); sun.position.set(50,90,40); scene.add(hemi,sun);
-  W.build(scene); mapImg=W.mapImage();
+  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.9;
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x8fa9b8,45,230); 
+  camera=new THREE.PerspectiveCamera(62,1,.5,900);
+  hemi=new THREE.HemisphereLight(lin(0xbcd0e0),lin(0x4a4030),.7); sun=new THREE.DirectionalLight(0xffffff,2); sun.position.set(50,90,40); scene.add(hemi,sun,sun.target);
+  sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); const sc=sun.shadow.camera; sc.left=sc.bottom=-55; sc.right=sc.top=55; sc.near=10; sc.far=220; sun.shadow.bias=-.0004; sun.shadow.normalBias=.5;
+  GFX.makeSky(scene,renderer);
+  W.build(scene); V.init(scene); mapImg=W.mapImage(); GFX.u.sunDir.value.set(.4,.6,.5).normalize(); GFX.setEnv(.6);
   for(const n of NPCS){ const m=humanoid({cloth:n.cloth,hair:n.hair}); m.position.set(n.x,W.height(n.x,n.z),n.z); m.rotation.y=Math.atan2(-n.x,-n.z); scene.add(m); W.addCollider(n.x,n.z,.6); npcs.push(n);
     const mark=mesh(new THREE.OctahedronGeometry(.28),new THREE.MeshBasicMaterial({color:0x7fd1ff}),0,3.3,0,m); mark.scale.y=1.7; }
   hero=makeHero(); scene.add(hero); hero.position.set(2,W.height(2,12),12);

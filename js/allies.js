@@ -1,0 +1,80 @@
+'use strict';
+/* سربازان و گرگ همراه */
+const A={soldiers:[],wolf:null,follow:false,howlCd:0};
+function arrow(x,y,z,e){ const ey=e.m.position.y+1.6,t=.18; particle(x,y,z,(e.x-x)/t,(ey-y)/t,(e.z-z)/t,0xffe0a0,t); }
+function soldierModel(type,rank){
+  const g=humanoid({cloth:type==='spear'?0x2e5a86:0x3f6a3a,hair:0x2a1c10}),u=g.userData,steel=mat(0xb8bec6,{tex:'metal',metal:.85,rough:.55});
+  if(rank>=1) mesh(box(.52,.24,.52),steel,0,2.48,0,u.body);
+  if(rank>=2) mesh(box(.92,.55,.56),steel,0,1.66,0,u.body);
+  if(rank>=3) mesh(box(.16,.3,.4),mat(0xd7902b),0,2.75,0,u.body);
+  if(type==='spear'){ const s=mesh(cyl(.05,.05,2.8,5),mat(0x6a4a30,{tex:'wood'}),0,-.6,.6,u.arms[0]); s.rotation.x=1.35; mesh(box(.1,.9,.7),mat(0x6a2a22,{tex:'wood'}),-.12,-.6,.2,u.arms[1]); }
+  else { const b=mesh(new THREE.TorusGeometry(.6,.04,5,14,Math.PI),mat(0x6a4a30,{tex:'wood'}),0,-.7,.25,u.arms[1]); b.rotation.set(0,Math.PI/2,-Math.PI/2); }
+  return g;
+}
+const POSTS=[[0,-40],[40,4],[-40,8],[6,40],[5,-40],[40,9],[-40,3],[0,40],[16,22],[-6,18],[12,-24],[-22,2]];
+A.sync=function(){
+  for(const s of A.soldiers) scene.remove(s.m); A.soldiers=[];
+  S.army.forEach((d,i)=>{ const m=soldierModel(d.type,d.rank),[px,pz]=POSTS[i%POSTS.length]; m.position.set(px,W.height(px,pz),pz); scene.add(m);
+    const max=70+d.rank*40+S.village.keep*25+(d.type==='spear'?30:0);
+    const s={d,m,x:px,z:pz,px,pz,hp:max,max,cd:0,walk:0,isAlly:true,hurt(n){ this.hp-=n; if(this.hp<=0) A.fall(this); }}; A.soldiers.push(s); });
+};
+A.fall=function(s){ const i=S.army.indexOf(s.d); if(i>=0) S.army.splice(i,1); scene.remove(s.m); A.soldiers.splice(A.soldiers.indexOf(s),1); toast('یک سرباز از پا افتاد'); save(); };
+A.cap=()=>S.village.barracks*3+S.village.houses;
+A.barracksMenu=function(){
+  if(!S.village.barracks) return dialog('فرمانده سیاوش','بدون سربازخانه نمی‌توانم کسی را آموزش بدهم. از دیوان روستا (B) بسازش.',[{t:'باشد.',f:closeModal}]);
+  const counts=S.army.reduce((a,d)=>(a[d.type]++,a),{spear:0,bow:0}), full=S.army.length>=A.cap();
+  const hire=(type,cost)=>({t:'استخدام '+(type==='spear'?'نیزه‌دار (سخت‌جان)':'کماندار (از دور)')+' — '+cost+' سکه و ۲ هیزم',dis:full||S.coins<cost||S.wood<2,f:()=>{ S.coins-=cost; S.wood-=2; S.army.push({type,rank:0}); A.sync(); beep(500,.2,'square'); save(); A.barracksMenu(); }});
+  const low=S.army.filter(d=>d.rank<S.village.barracks).sort((a,b)=>a.rank-b.rank)[0], c=low?40+low.rank*40:0;
+  dialog('فرمانده سیاوش','سربازان: '+S.army.length+'/'+A.cap()+' (نیزه‌دار '+counts.spear+'، کماندار '+counts.bow+')\nدرجه‌ها: '+(S.army.map(d=>['تازه‌کار','آموزش‌دیده','کهنه‌کار','نگهبان زبده'][d.rank]).join('، ')||'—')+'\nG: همراهی یا نگهبانی',[
+    hire('spear',50),hire('bow',60),
+    {t:low?'آموزش یک '+(low.type==='spear'?'نیزه‌دار':'کماندار')+' به درجه '+(low.rank+1)+' — '+c+' سکه':'همه تا سقف سربازخانه آموزش دیده‌اند',dis:!low||S.coins<c,f:()=>{ S.coins-=c; low.rank++; A.sync(); beep(700,.3,'square'); save(); A.barracksMenu(); }},
+    {t:'بستن',f:closeModal}]);
+};
+function walkTo(o,tx,tz,sp,dt,rad){ const dx=tx-o.x,dz=tz-o.z,l=Math.hypot(dx,dz); if(l<.3) return false;
+  const p={x:o.x+dx/l*Math.min(l,sp*dt),z:o.z+dz/l*Math.min(l,sp*dt)}; if(rad) W.resolve(p,rad); o.x=p.x; o.z=p.z; o.m.rotation.y=Math.atan2(dx,dz); return true; }
+function foeNear(x,z,r){ let b=null,bd=r; for(const e of enemies){ if(e.hp<=0) continue; const d=dist(e.x,e.z,x,z); if(d<bd){ bd=d; b=e; } } return b; }
+A.update=function(dt){
+  const hp=hero.position,inCombat=enemies.some(e=>e.aggro&&e.hp>0&&dist(e.x,e.z,hp.x,hp.z)<45);
+  let slot=0;
+  for(const s of A.soldiers.slice()){
+    s.cd-=dt; const bow=s.d.type==='bow', following=A.follow&&slot<4;
+    let tx=s.px,tz=s.pz;
+    if(following){ const a=P.yaw+Math.PI+(slot-1.5)*.55; tx=hp.x+Math.sin(a)*4.5; tz=hp.z+Math.cos(a)*4.5; slot++;
+      if(dist(s.x,s.z,hp.x,hp.z)>40){ s.x=tx; s.z=tz; } }
+    /* هنگام حمله همه پشت دروازه زیر حمله صف می‌کشند */
+    if(V.raid&&!following){ const a=V.raid.a,n=A.soldiers.indexOf(s),side=((n%6)-2.5)*1.8,r=WALL_R-(bow?9:4)-Math.floor(n/6)*3; tx=Math.cos(a)*r-Math.sin(a)*side; tz=Math.sin(a)*r+Math.cos(a)*side; }
+    let foe=foeNear(s.x,s.z,V.raid?(bow?28:16):(bow?22:15));
+    if(foe&&following&&dist(foe.x,foe.z,hp.x,hp.z)>30) foe=null;
+    if(foe&&!following&&!V.raid&&dist(foe.x,foe.z,s.px,s.pz)>30) foe=null;
+    let moving=false, reach=bow?18:2.8+(foe?foe.k.r:0);
+    if(foe){ const d=dist(s.x,s.z,foe.x,foe.z); if(d>reach) moving=walkTo(s,foe.x,foe.z,6.5,dt,V.raid?0:.4);
+      else { s.m.rotation.y=Math.atan2(foe.x-s.x,foe.z-s.z); if(s.cd<=0){ s.cd=bow?1.7:1.2; s.swing=.3; if(bow) arrow(s.x,s.m.position.y+1.8,s.z,foe); hurtEnemy(foe,(bow?9:12)+s.d.rank*(bow?5:7),0,'ally'); } } }
+    else { moving=walkTo(s,tx,tz,dist(s.x,s.z,tx,tz)>10?11:6,dt,V.raid?0:.4); if(!inCombat) s.hp=Math.min(s.max,s.hp+6*dt); }
+    s.swing=Math.max(0,(s.swing||0)-dt); const u=s.m.userData; if(moving) s.walk+=dt*9;
+    u.legs[0].rotation.x=moving?Math.sin(s.walk)*.6:0; u.legs[1].rotation.x=-u.legs[0].rotation.x; u.arms[bow?1:0].rotation.x=s.swing>0?-1.5:0;
+    s.m.position.set(s.x,W.height(s.x,s.z),s.z);
+  }
+  A.howlCd-=dt; const w=A.wolf; if(!w) return;
+  const tamed=S.wolf.tamed, u=w.m.userData;
+  if(w.down>0){ w.down-=dt; w.m.rotation.z=1.3; if(w.down<=0){ w.hp=w.max(); w.m.rotation.z=0; toast('زغال دوباره برخاست'); } w.m.position.set(w.x,W.height(w.x,w.z)+.3,w.z); return; }
+  let moving=false; w.cd-=dt;
+  if(tamed){
+    if(dist(w.x,w.z,hp.x,hp.z)>55&&!w.stay){ w.x=hp.x+2; w.z=hp.z+2; }
+    const foe=P.target&&P.target.hp>0&&dist(P.target.x,P.target.z,hp.x,hp.z)<28?P.target:foeNear(hp.x,hp.z,14);
+    if(foe&&foe.aggro&&!w.stay){ if(dist(w.x,w.z,foe.x,foe.z)>2+foe.k.r) moving=walkTo(w,foe.x,foe.z,13,dt,.6); else if(w.cd<=0){ w.cd=1; w.lunge=.25; hurtEnemy(foe,22+S.lvl*5,foe.k.elite?0:.35,'ally'); } }
+    else if(!w.stay&&dist(w.x,w.z,hp.x,hp.z)>4) moving=walkTo(w,hp.x,hp.z,dist(w.x,w.z,hp.x,hp.z)>12?13:7,dt,.6);
+    if(!inCombat) w.hp=Math.min(w.max(),w.hp+10*dt);
+  }
+  w.lunge=Math.max(0,(w.lunge||0)-dt); if(moving) w.walk+=dt*12;
+  u.legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(w.walk+(i%3?3.14:0))*.7:0); u.body.position.z=w.lunge*3;
+  w.m.position.set(w.x,W.height(w.x,w.z),w.z);
+};
+A.makeWolf=function(){
+  const m=beast(0x2c2a2e,0xffa030); m.scale.setScalar(1.45); const u=m.userData;
+  mesh(box(.95,.8,.55),mat(0x9a5a28,{tex:'fur'}),0,1.15,.6,u.body);
+  const d=PLACES.den, x=S.wolf.tamed?hero.position.x+3:d.x, z=S.wolf.tamed?hero.position.z+2:d.z;
+  m.position.set(x,W.height(x,z),z); scene.add(m);
+  A.wolf={m,x,z,cd:0,walk:0,down:0,stay:false,isAlly:true,max:()=>220+S.lvl*30,hp:220+S.lvl*30,hurt(n){ this.hp-=n; if(this.hp<=0&&this.down<=0){ this.down=18; toast('زغال زخمی شد؛ کمی بعد برمی‌خیزد'); } }};
+};
+A.howl=function(){ const w=A.wolf; if(!S.wolf.tamed||!w||w.down>0) return; if(A.howlCd>0){ toast('زوزه هنوز آماده نیست'); return; } A.howlCd=18; beep(300,1.2,'sawtooth',.12); toast('زوزه زغال!');
+  for(const e of enemies.slice()) if(e.hp>0&&dist(e.x,e.z,w.x,w.z)<13) hurtEnemy(e,25,e.k.elite?0:2.5,'ally'); };
