@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>فانوس‌دار</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" class="hidden">
+  <div id="stats">
+    <div class="bar hp"><i id="hpFill"></i><span id="hpText"></span></div>
+    <div class="bar st"><i id="stFill"></i></div>
+    <div class="bar fo"><i id="foFill"></i></div>
+    <div id="meta"></div>
+  </div>
+  <div id="side">
+    <canvas id="mini" width="160" height="160"></canvas>
+    <div id="quest"></div>
+  </div>
+  <div id="enemyBar" class="hidden"><span id="enemyName"></span><div class="bar hp"><i id="enemyFill"></i></div></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="toasts"></div>
+  <div id="menuBtns">
+    <button data-act="map">نقشه (M)</button>
+    <button data-act="journal">دفترچه (J)</button>
+  </div>
+</div>
+<div id="touch" class="hidden">
+  <div id="stick"><b></b></div>
+  <div id="tbtns">
+    <button data-act="light">ضربه</button>
+    <button data-act="heavy">سنگین</button>
+    <button data-act="dodge">جاخالی</button>
+    <button data-act="flame">شعله</button>
+    <button data-act="ward">سپر</button>
+    <button data-act="potion">معجون</button>
+    <button data-act="use">تعامل</button>
+  </div>
+</div>
+<div id="vignette"></div>
+<div id="modal" class="hidden"><div id="box"></div></div>
+<div id="title">
+  <h1>فانوس‌دار</h1>
+  <p>مه از مرداب بالا آمده و نیزارده شب‌ها در را قفل می‌کند. تو آرمان هستی، آخرین فانوس‌دار.</p>
+  <div class="row"><button id="btnContinue" class="hidden">ادامه</button><button id="btnNew">بازی تازه</button></div>
+  <p class="keys">WASD حرکت · Shift دویدن · کشیدن موس: چرخش دوربین · کلیک چپ ضربه · کلیک راست ضربه سنگین · Space جاخالی · Q شعله · E سپر نور · R معجون · F تعامل</p>
+  <p id="err"></p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/story.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

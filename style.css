@@ -1,0 +1,42 @@
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b0f12;color:#e8e0cf;font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;user-select:none;touch-action:none}
+canvas#game{display:block;width:100%;height:100%}
+.hidden{display:none!important}
+button{font:inherit;color:#e8e0cf;background:#1b2428;border:1px solid #6d5c3b;border-radius:6px;padding:8px 14px;cursor:pointer}
+button:hover{background:#2a363b}button:disabled{opacity:.4;cursor:default}
+#stats{position:fixed;top:12px;left:12px;width:min(260px,44vw);direction:ltr}
+.bar{position:relative;height:12px;background:#000a;border:1px solid #6d5c3b;margin-bottom:4px}
+.bar i{display:block;height:100%;width:100%}
+.bar span{position:absolute;inset:0;font-size:10px;line-height:11px;text-align:center}
+.hp i{background:#a8322b}.st{height:8px}.st i{background:#5c8f4e}.fo{height:8px}.fo i{background:#d79a2b}
+#meta{font-size:12px;direction:rtl;text-shadow:0 1px 3px #000}
+#side{position:fixed;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:44vw;pointer-events:none}
+#mini{width:140px;height:140px;border-radius:50%;border:2px solid #6d5c3b;background:#000}
+#quest{font-size:13px;background:#0009;border-right:3px solid #d79a2b;padding:8px 10px;max-width:260px;line-height:1.8}
+#enemyBar{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(320px,60vw);text-align:center;font-size:13px;direction:ltr}
+#prompt{position:fixed;bottom:22%;left:50%;transform:translateX(-50%);background:#000b;border:1px solid #d79a2b;border-radius:6px;padding:6px 14px;white-space:nowrap}
+#toasts{position:fixed;top:30%;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.toast{background:#000b;padding:6px 16px;border-radius:4px;animation:fade 3s forwards;font-size:14px}
+@keyframes fade{0%{opacity:0}10%,75%{opacity:1}100%{opacity:0}}
+#menuBtns{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#menuBtns button{font-size:12px;padding:5px 10px;opacity:.8}
+#vignette{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px #000a;transition:box-shadow .2s}
+#vignette.hurt{box-shadow:inset 0 0 140px #a00d}
+#modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:5;padding:14px}
+#box{background:#141b1e;border:1px solid #8a754a;border-radius:10px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto;line-height:1.9;touch-action:pan-y}
+#box h2{color:#e2b45a;margin-bottom:8px;font-size:20px}
+#box .choices{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#box .choices button{text-align:right}
+#map{width:100%;aspect-ratio:1;display:block;border:1px solid #6d5c3b}
+#title{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px;padding:20px;background:radial-gradient(ellipse at 50% 60%,#3a2c14 0,#0b0f12 60%)}
+#title h1{font-size:clamp(44px,10vw,84px);color:#f0c66a;text-shadow:0 0 34px #d7902b88}
+#title p{max-width:560px;line-height:2}
+#title .keys{font-size:12px;opacity:.65}
+#title button{font-size:18px;padding:10px 30px}
+.row{display:flex;gap:10px}
+#err{color:#f88}
+#stick{position:fixed;bottom:24px;left:24px;width:120px;height:120px;border-radius:50%;background:#fff1;border:1px solid #fff4}
+#stick b{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:#fff5}
+#tbtns{position:fixed;bottom:46px;right:10px;display:grid;grid-template-columns:repeat(3,62px);gap:6px}
+#tbtns button{height:52px;font-size:12px;padding:0;background:#1b2428bb}
+@media (max-width:700px){#mini{width:96px;height:96px}#quest{font-size:11px;max-width:170px}#menuBtns{bottom:auto;top:92px;left:12px;transform:none}}
