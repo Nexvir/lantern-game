@@ -35,7 +35,10 @@ const MAKE={
         if(l===1) mesh(cyl(.8,.9,h,8),wood,x,y+h/2,z,g); else { mesh(cyl(2,2.3,h,12),stone,x,y+h/2,z,g); mesh(cone(2.6,3,12),mat(0x7a3326,{tex:'roof'}),x,y+h+1.5,z,g); }
         W.addCollider(x,z,l===1?.9:2.1,tag); }
       const x=Math.cos(q)*WALL_R,z=Math.sin(q)*WALL_R,y=W.height(x,z);
-      const door=mesh(box(.5,3,11),mat(0x5d3f24,{tex:'wood',transparent:true,opacity:.95}),x,y+1.5,z,g); door.rotation.y=-q; door.visible=false;
+      const door=new THREE.Group(); door.position.set(x,y,z); door.rotation.y=-q; g.add(door);
+      const dm=mat(0x5d3f24,{tex:'wood'}),iron=mat(0x333333,{tex:'metal',metal:.8}),dh=l===1?3.6:5;
+      for(const s of [-1,1]){ const hinge=new THREE.Group(); hinge.position.z=s*5.4; door.add(hinge); mesh(box(.45,dh,5.35),dm,0,dh/2,-s*2.7,hinge); for(const hy of [1,dh-1]) mesh(box(.55,.25,5.1),iron,0,hy,-s*2.7,hinge); }
+      if(l===2){ const top=mesh(box(1.8,1.4,11),stone,x,y+6.3,z,g); top.rotation.y=-q; }
       const hp=l===1?220:600; V.gates.push({x,z,ang:q,hp,max:hp,door}); }
   },
   barracks(g,l,tag){ if(!l) return; const x=27,z=31,y=W.height(x,z); mesh(box(10+l,3+l*.6,7),mat(0x8a6a48,{tex:'wood'}),x,y+1.5+l*.3,z,g);
@@ -55,7 +58,7 @@ const MAKE={
 };
 V.rebuild=function(id){
   const tag='b_'+id; if(V.groups[id]){ V.scene.remove(V.groups[id]); V.groups[id].traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material&&o.material.isMeshStandardMaterial){ const i=GFX.materials.indexOf(o.material); if(i>=0) GFX.materials.splice(i,1); o.material.dispose(); } }); W.removeTag(tag); }
-  const g=new THREE.Group(); V.groups[id]=g; V.scene.add(g); MAKE[id](g,S.village[id],tag); envLevel=-1;
+  const g=new THREE.Group(); V.groups[id]=g; V.scene.add(g); MAKE[id](g,S.village[id],tag); envLevel=-1; NAV.cache.clear();
 };
 V.init=function(scene){ V.scene=scene; const g=new THREE.Group(); scene.add(g); HOUSE_SPOTS.forEach(h=>house(g,h[0],h[1],h[2],'core'));
   const well=new THREE.Group(); well.position.set(5,W.height(5,-5),-5); g.add(well); mesh(cyl(1.3,1.4,1.2,14),mat(0x99938a,{tex:'brick'}),0,.6,0,well); for(const s of [-1,1]) mesh(box(.2,2.6,.2),mat(0x5a3d28,{tex:'wood'}),s*1.1,1.9,0,well); mesh(cone(1.8,1,4),mat(0x7a3326,{tex:'roof'}),0,3.6,0,well); W.addCollider(5,-5,1.5);
@@ -77,11 +80,12 @@ V.newDay=function(){ const v=S.village,coins=10+v.houses*12+v.market*30,herbs=v.
 /* حمله */
 V.startRaid=function(kind){
   if(V.raid) return; const angs=gateAngles(), a=angs[[0,2,1,3][S.raids%4]], list=[];
-  const comp=kind==='siege'?['ashen','ashen','ashen','ashen','ashen','ashen','ashen','hound','hound','warlord']:kind==='story'?['ashen','ashen','hound','hound','ashen']:['ashen','hound','hound',...Array(Math.min(4,S.raids)).fill('ashen')];
+  const big={wolves:Array(16).fill('wolfpack'),monsters:[...Array(9).fill('drowned'),'ogre','ogre'],army:[...Array(9).fill('ashen'),...Array(5).fill('archer'),'warlord']};
+  const comp=big[kind]||(kind==='siege'?['ashen','ashen','ashen','ashen','ashen','ashen','ashen','hound','hound','warlord']:kind==='story'?['ashen','ashen','hound','hound','ashen']:['ashen','archer','hound','hound',...Array(Math.min(4,S.raids)).fill('ashen')]);
   comp.forEach((k,i)=>{ const r=WALL_R+22+(i%5)*4,q=a+((i%5)-2)*.06,e=spawn(k,Math.cos(q)*r,Math.sin(q)*r); e.raid=true; e.aggro=true; e.angle=a; list.push(e); });
   V.raid={kind,list,a}; V.integrity=V.maxIntegrity(); beep(110,1.5,'sawtooth',.14);
   const dir={forest:'شمال',marsh:'شرق',ruins:'غرب',quarry:'جنوب'}[ROAD_KEYS[angs.indexOf(a)]];
-  toast('⚔ حمله از دروازه '+dir+'! به روستا برگرد');
+  toast((({wolves:'🐺 گلهٔ گرگ‌ها! ',monsters:'👹 لشکر هیولاها! ',army:'🔥 لشکر خاکستر! '})[kind]||'')+'⚔ حمله از دروازه '+dir+'! به روستا برگرد');
 };
 V.endRaid=function(win){
   const r=V.raid; if(!r) return; V.raid=null;
@@ -93,7 +97,6 @@ V.endRaid=function(win){
 };
 let towerCd=0;
 V.update=function(dt){
-  for(const g of V.gates) g.door.visible=!!V.raid&&g.hp>0;
   if(!V.raid) return;
   towerCd-=dt; if(S.village.walls===2&&towerCd<=0){ towerCd=1.1; const e=V.raid.list.find(e=>e.hp>0&&V.gates.some(g=>dist(e.x,e.z,g.x,g.z)<30)); if(e){ const g=V.gates.slice().sort((a,b)=>dist(e.x,e.z,a.x,a.z)-dist(e.x,e.z,b.x,b.z))[0]; arrow(g.x,W.height(g.x,g.z)+8,g.z,e); hurtEnemy(e,14,0,'ally'); } }
   if(V.raid&&V.raid.list.every(e=>e.hp<=0)) V.endRaid(true);

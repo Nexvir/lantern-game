@@ -14,7 +14,7 @@ function soldierModel(type,rank){
 const POSTS=[[0,-40],[40,4],[-40,8],[6,40],[5,-40],[40,9],[-40,3],[0,40],[16,22],[-6,18],[12,-24],[-22,2]];
 A.sync=function(){
   for(const s of A.soldiers) scene.remove(s.m); A.soldiers=[];
-  S.army.forEach((d,i)=>{ const m=soldierModel(d.type,d.rank),[px,pz]=POSTS[i%POSTS.length]; m.position.set(px,W.height(px,pz),pz); scene.add(m);
+  S.army.forEach((d,i)=>{ d.name=d.name||(NAMES[i%12]+(d.type==='bow'?' کماندار':' نیزه‌دار')); const m=soldierModel(d.type,d.rank),[px,pz]=POSTS[i%POSTS.length]; part(m.userData,.9,.18,.54,COLORS[i%6],0,1.15,0); if(i%3===1) part(m.userData,.3,.28,.1,0x3a2414,0,2.08,.22); m.scale.setScalar(.94+(i%4)*.04); m.position.set(px,W.height(px,pz),pz); scene.add(m);
     const max=70+d.rank*40+S.village.keep*25+(d.type==='spear'?30:0);
     const s={d,m,x:px,z:pz,px,pz,hp:max,max,cd:0,walk:0,isAlly:true,hurt(n){ this.hp-=n; if(this.hp<=0) A.fall(this); }}; A.soldiers.push(s); });
 };
@@ -30,8 +30,10 @@ A.barracksMenu=function(){
     {t:low?'آموزش یک '+(low.type==='spear'?'نیزه‌دار':'کماندار')+' به درجه '+(low.rank+1)+' — '+c+' سکه':'همه تا سقف سربازخانه آموزش دیده‌اند',dis:!low||S.coins<c,f:()=>{ S.coins-=c; low.rank++; A.sync(); beep(700,.3,'square'); save(); A.barracksMenu(); }},
     {t:'بستن',f:closeModal}]);
 };
-function walkTo(o,tx,tz,sp,dt,rad){ const dx=tx-o.x,dz=tz-o.z,l=Math.hypot(dx,dz); if(l<.3) return false;
-  const p={x:o.x+dx/l*Math.min(l,sp*dt),z:o.z+dz/l*Math.min(l,sp*dt)}; if(rad) W.resolve(p,rad); o.x=p.x; o.z=p.z; o.m.rotation.y=Math.atan2(dx,dz); return true; }
+function walkTo(o,tx,tz,sp,dt,rad){ if(Math.hypot(tx-o.x,tz-o.z)<.3) return false;
+  const i=Math.round(o.x/NAV.c),j=Math.round(o.z/NAV.c),stuck=NAV.blocked(i,j); let wx,wz;
+  if(stuck){ const f=NAV.free(i,j); wx=f[0]*NAV.c; wz=f[1]*NAV.c; } else [wx,wz]=NAV.next(o,tx,tz);
+  const dx=wx-o.x,dz=wz-o.z,l=Math.hypot(dx,dz); if(l<.1) return false; const p={x:o.x+dx/l*Math.min(l,sp*dt),z:o.z+dz/l*Math.min(l,sp*dt)}; if(!stuck) W.resolve(p,rad||.4); o.x=p.x; o.z=p.z; o.m.rotation.y=Math.atan2(dx,dz); return true; }
 function foeNear(x,z,r){ let b=null,bd=r; for(const e of enemies){ if(e.hp<=0) continue; const d=dist(e.x,e.z,x,z); if(d<bd){ bd=d; b=e; } } return b; }
 A.update=function(dt){
   const hp=hero.position,inCombat=enemies.some(e=>e.aggro&&e.hp>0&&dist(e.x,e.z,hp.x,hp.z)<45);

@@ -1,14 +1,14 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const KEY='lantern-save-v2';
-const fresh=()=>({stage:'start',hounds:0,herbs:0,potions:2,coins:20,xp:0,lvl:1,blade:0,read:[],contract:0,golemDead:false,confront:false,ending:null,lamps:['village'],x:2,z:12,time:.3,wood:4,stone:0,meat:0,raids:0,army:[],wolf:{tamed:false,trust:0,step:0,freed:false,fedAt:0},village:{houses:0,walls:0,barracks:0,keep:0,market:0,garden:0,forge:0},child:0,grain:null,plan:null,captainDead:false,day:1,sens:1,low:false});
+const fresh=()=>({stage:'start',hounds:0,herbs:0,potions:2,coins:20,xp:0,lvl:1,blade:0,read:[],contract:0,golemDead:false,confront:false,ending:null,lamps:['village'],x:2,z:12,time:.3,wood:4,stone:0,meat:0,raids:0,army:[],wolf:{tamed:false,trust:0,step:0,freed:false,fedAt:0},village:{houses:0,walls:0,barracks:0,keep:0,market:0,garden:0,forge:0},child:0,grain:null,plan:null,captainDead:false,sword:false,workers:{wood:0,stone:0},q:0,qOn:false,day:1,sens:1,low:false});
 let S=fresh();
 const P={hp:100,st:100,fo:100,yaw:Math.PI,atk:null,dodge:0,dx:0,dz:0,ward:0,inv:0,flameCd:0,walk:0,dead:false};
 let renderer,scene,camera,hero,sun,hemi,mapImg,started=false,paused=true,boss=null,clock=0;
 const enemies=[],npcs=[],fx=[],keys={};
 const cam={yaw:0,pitch:.38,d:11};
 const maxHp=()=>100+(S.lvl-1)*15;
-const power=()=>18+S.blade*6+(S.lvl-1)*2;
+const power=()=>18+S.blade*6+(S.lvl-1)*2+(S.sword?30:0);
 const need=()=>S.lvl*110;
 
 function save(){ if(!started) return; if(hero){ S.x=hero.position.x; S.z=hero.position.z; } try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
@@ -38,6 +38,7 @@ function drawMarkers(g,sc,tx){
   if(S.wolf.tamed&&A.wolf) dot(A.wolf.x,A.wolf.z,'#ffa030',2.5);
   for(const s of A.soldiers) dot(s.x,s.z,'#6fa8ff',1.6);
   if(V.raid) for(const e of V.raid.list) if(e.hp>0) dot(e.x,e.z,'#ff2222',3);
+  if(S.qOn){ const q=PLACES[MISSIONS[S.q][1]]; dot(q.x,q.z,'#3cff8a',5); }
   if(S.contract===1) dot(PLACES.quarry.x,PLACES.quarry.z,'#c77dff',4);
 }
 function openMap(){
@@ -117,6 +118,7 @@ function act(a){
   if(a==='journal'){ if(!paused) openJournal(); return; }
   if(a==='build'){ if(!paused){ if(dist(hero.position.x,hero.position.z,0,0)<WALL_R) V.menu(); else toast('دیوان روستا فقط داخل دهکده'); } return; }
   if(paused||P.dead) return;
+  if(a==='jobs'){ V3.menu(); return; }
   if((a==='light'||a==='heavy')&&!P.atk&&P.dodge<=0){
     const cost=a==='light'?12:30; if(P.st<cost) return; P.st-=cost;
     const t=nearest(6); if(t) P.yaw=angleTo(t.x,t.z);
@@ -203,7 +205,7 @@ function pickTarget(e){
 function updateEnemies(dt,night){
   const p=hero.position;
   for(const e of enemies.slice()){
-    if(e.hp<=0){ if(e.raid) continue; e.respawn-=dt; if(e.respawn<=0&&!e.k.elite&&dist(p.x,p.z,e.home.x,e.home.z)>60){ e.hp=e.k.hp; e.x=e.home.x; e.z=e.home.z; e.aggro=false; scene.add(e.m); } continue; }
+    if(e.hp<=0){ if(e.raid||e.quest) continue; e.respawn-=dt; if(e.respawn<=0&&!e.k.elite&&dist(p.x,p.z,e.home.x,e.home.z)>60){ e.hp=e.k.hp; e.x=e.home.x; e.z=e.home.z; e.aggro=false; scene.add(e.m); } continue; }
     const dp=dist(e.x,e.z,p.x,p.z); e.m.visible=dp<190; if(dp>190&&!e.raid) continue;
     const u=e.m.userData; e.flash-=dt; e.stun-=dt; e.cool-=dt;
     let T=pickTarget(e), gate=null;
@@ -228,6 +230,7 @@ function updateEnemies(dt,night){
         if(e.wind<=0){ e.cool=e.k.cool; u.body.position.z=.6; const slam=e.kind==='golem'||e.kind==='warlord', dmg=e.k.dmg*(night?1.3:1);
           if(slam){ beep(60,.5,'square',.15); const hit=e.k.range+1.2; if(dp<hit) hurtPlayer(dmg); for(const s of A.soldiers.slice()) if(dist(e.x,e.z,s.x,s.z)<hit) s.hurt(dmg);
             for(let i=0;i<24;i++){ const a=i/24*6.28; particle(e.x,e.m.position.y+.4,e.z,Math.cos(a)*11,2,Math.sin(a)*11,0xb8a88c,.4); } }
+          if(e.k.ranged){ const y=e.m.position.y+1.8; particle(e.x,y,e.z,(T.x-e.x)/.2,(W.height(T.x,T.z)+1.5-y)/.2,(T.z-e.z)/.2,0xff8060,.2); }
           if(d<e.k.range+1.4&&!(slam&&T.hurt===hurtPlayer)&&(slam||Math.abs(diff(Math.atan2(T.x-e.x,T.z-e.z),e.m.rotation.y))<1.3)) T.hurt(dmg); }
       } else {
         u.body.position.z*=.85; u.arms.forEach(a=>a.rotation.x*=.85);
@@ -248,8 +251,8 @@ function updateEnemies(dt,night){
 const C3=(h)=>lin(h);
 function updateSky(dt){
   const before=S.time; S.time=(S.time+dt/480)%1;
-  if(dt&&S.time<before){ S.day++; V.newDay(); if(['scout','warn','end'].includes(S.stage)) S.raidDue=S.day%2===0; }
-  if(dt&&S.raidDue&&S.time>.55&&!V.raid){ S.raidDue=false; V.startRaid('random'); }
+  if(dt&&S.time<before){ S.day++; V.newDay(); if(['wolf','scout','warn','end'].includes(S.stage)) S.raidDue=S.day%3===0; }
+  if(dt&&S.raidDue&&S.time>.55&&!V.raid){ S.raidDue=false; V.startRaid(['wolves','monsters','army'][Math.floor(S.day/3)%3]); }
   const s=Math.sin(S.time*Math.PI*2),day=smooth(-.2,.35,s),dusk=Math.max(0,1-Math.abs(s)*3.2);
   const top=C3(0x070d1c).lerp(C3(0x4478b8),day), hor=C3(0x18233a).lerp(C3(0xbfd0d8),day).lerp(C3(0xe08850),dusk*.75);
   const inMarsh=smooth(110,50,dist(hero.position.x,hero.position.z,PLACES.marsh.x,PLACES.marsh.z))*(S.ending?0:1);
@@ -300,7 +303,7 @@ function loop(ts){
   if(started){
     if(!paused){ clock+=dt; night=updateSky(dt); updatePlayer(dt); updateEnemies(dt,night);
       for(const h of W.herbs.concat(W.nodes)) if(!h.g.visible&&(h.t-=dt)<=0) h.g.visible=true;
-      A.update(dt); V.update(dt); storyTick();
+      A.update(dt); V3.update(dt); V.update(dt); storyTick();
       for(let i=fx.length-1;i>=0;i--){ const f=fx[i]; f.life-=dt; f.m.position.x+=f.vx*dt; f.m.position.y+=f.vy*dt; f.m.position.z+=f.vz*dt; if(f.life<=0){ scene.remove(f.m); f.m.material.dispose(); fx.splice(i,1); } }
       W.water.position.y=Math.sin(clock*.8)*.06; W.uTime.value=clock; W.waterNormal.offset.set(clock*.02,clock*.013);
     } else night=updateSky(0);
@@ -319,7 +322,7 @@ const mouse={x:null,y:null,edge:0};
 function look(dx,dy){ const k=S.sens||1; cam.yaw-=dx*.0032*k; cam.pitch=Math.max(.05,Math.min(1.15,cam.pitch+dy*.0024*k)); }
 function bindInput(){
   const cv=$('game'); let drag=null;
-  const KEYMAP={Space:'dodge',KeyQ:'flame',KeyE:'ward',KeyR:'potion',KeyF:'use',KeyM:'map',KeyJ:'journal',KeyB:'build',KeyG:'army',KeyH:'wolf',KeyZ:'howl',KeyK:'light',KeyL:'heavy'};
+  const KEYMAP={Space:'dodge',KeyQ:'flame',KeyE:'ward',KeyR:'potion',KeyF:'use',KeyM:'map',KeyJ:'journal',KeyB:'build',KeyG:'army',KeyH:'wolf',KeyZ:'howl',KeyN:'jobs',KeyK:'light',KeyL:'heavy'};
   addEventListener('keydown',e=>{ if(e.code==='Escape'&&!P.dead&&started&&paused){ const h=$('box').querySelector('h2'); if($('map')||(h&&['دفترچه فانوس‌دار','دیوان روستا'].includes(h.textContent))) closeModal(); return; }
     keys[e.code]=true; if(KEYMAP[e.code]&&!e.repeat){ e.preventDefault(); act(KEYMAP[e.code]); } });
   addEventListener('keyup',e=>keys[e.code]=false);
@@ -350,7 +353,7 @@ function resize(){ renderer.setSize(innerWidth,innerHeight,false); camera.aspect
 
 function begin(data){
   S=data; try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
-  hero.position.set(S.x,W.height(S.x,S.z),S.z); V.rebuildAll(); populate(); A.sync(); A.makeWolf(); P.hp=maxHp(); started=true; paused=false; applyQuality(); lockMouse();
+  hero.position.set(S.x,W.height(S.x,S.z),S.z); V.rebuildAll(); populate(); A.sync(); A.makeWolf(); V3.start(); P.hp=maxHp(); started=true; paused=false; applyQuality(); lockMouse();
   A.child=humanoid({cloth:0xc87a9a,hair:0x222222}); A.child.scale.setScalar(.65); const r=PLACES.ruins; A.child.position.set(r.x+3,W.height(r.x+3,r.z-14),r.z-14); scene.add(A.child); A.child.visible=S.child<2;
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden');
   if(matchMedia('(pointer:coarse)').matches) $('touch').classList.remove('hidden');

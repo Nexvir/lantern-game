@@ -46,6 +46,9 @@ function golem(){
   g.userData={body,legs,arms}; return g;
 }
 const KINDS={
+  archer:{name:'کماندارِ خاکستر',hp:60,dmg:10,speed:4.2,range:19,wind:.9,cool:2.4,xp:45,coin:16,r:.7,ranged:true,make:()=>{ const g=ashSoldier(.95),u=g.userData; u.arms[0].children.at(-1).visible=false; const b=mesh(new THREE.TorusGeometry(.65,.05,5,14,Math.PI),mat(0x8a5a30,{tex:'wood'}),0,-.7,.3,u.arms[1]); b.rotation.set(0,Math.PI/2,-Math.PI/2); return g; }},
+  wolfpack:{name:'گرگِ وحشی',hp:45,dmg:9,speed:7.6,range:2.2,wind:.45,cool:1.3,xp:22,coin:6,r:.7,make:()=>beast(0x6a6258,0xff4030)},
+  ogre:{name:'غولِ سنگی',hp:380,dmg:26,speed:3,range:4.2,wind:1.15,cool:2.4,xp:220,coin:90,r:1.6,make:golem,elite:true},
   hound:{name:'سگِ مه',hp:55,dmg:11,speed:6.4,range:2.3,wind:.55,cool:1.5,xp:30,coin:8,r:.8,make:()=>beast(0x4d5560,0xaee8ff)},
   drowned:{name:'غرق‌شده',hp:85,dmg:15,speed:4,range:2.6,wind:.75,cool:1.9,xp:45,coin:14,r:.8,make:()=>wraith(0x3d6a5c,0xbaffc9)},
   ashen:{name:'سربازِ خاکستر',hp:95,dmg:14,speed:4.6,range:2.6,wind:.65,cool:1.6,xp:40,coin:15,r:.7,make:()=>ashSoldier(1)},
