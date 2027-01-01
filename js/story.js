@@ -1,14 +1,14 @@
 'use strict';
 /* داستان دو فصلی، شخصیت‌ها و مأموریت‌های جانبی */
 const NPCS=[
-  {id:'elder',name:'کدخدا بهرام',x:-7,z:-9,cloth:0x6a3d2a,hair:0xbbbbbb},
-  {id:'healer',name:'نارینِ گیاه‌دان',x:12,z:2,cloth:0x3d5e34,hair:0x3a2416},
-  {id:'smith',name:'رستم آهنگر',x:-10,z:8,cloth:0x444444,hair:0x111111},
-  {id:'captain',name:'فرمانده سیاوش',x:14,z:24,cloth:0x2e4a70,hair:0x1a1a1a},
-  {id:'hunter',name:'گلنارِ ردزن',x:-4,z:26,cloth:0x6a5a2e,hair:0x8a3a1a},
-  {id:'widow',name:'مهتاب',x:14,z:-10,cloth:0x54486a,hair:0x222222},
-  {id:'miller',name:'یاور آسیابان',x:-24,z:-4,cloth:0x8a7a5a,hair:0x666666}
-];
+  {id:'elder',name:'کدخدا بهرام',cloth:0x6a3d2a,hair:0xbbbbbb},
+  {id:'healer',name:'نارینِ گیاه‌دان',cloth:0x3d5e34,hair:0x3a2416},
+  {id:'smith',name:'رستم آهنگر',cloth:0x444444,hair:0x111111},
+  {id:'captain',name:'فرمانده سیاوش',cloth:0x2e4a70,hair:0x1a1a1a},
+  {id:'hunter',name:'گلنارِ ردزن',cloth:0x6a5a2e,hair:0x8a3a1a},
+  {id:'widow',name:'مهتاب',cloth:0x54486a,hair:0x222222},
+  {id:'miller',name:'یاور آسیابان',cloth:0x8a7a5a,hair:0x666666}
+].map(n=>{ const f=frontOf(PEOPLE_HOUSES[n.id]); return Object.assign(n,{x:f.x,z:f.z}); });
 const STAGES={
   start:'با کدخدا بهرام در دهکده حرف بزن.',
   hounds:'سگ‌های مه را در جنگل خاموش (شمال) بکش.',
@@ -23,7 +23,11 @@ const STAGES={
   scout:'دیده‌بان خاکستر را در اردوگاه (شمال‌غرب) شکست بده.',
   warn:'خبر اردوگاه را به کدخدا برسان.',
   siege:'محاصره: سردار خاکستر را شکست بده.',
-  end:'داستان تمام شد. دنیا هنوز باز است و حمله‌ها ادامه دارند.'
+  end:'با کدخدا بهرام درباره‌ی راه تازه حرف بزن.',
+  ch3_seal:'دروازه‌ی غروب را در معدن جنوبی ببند (مأموریت «دروازه‌ی غروب»، کلید N).',
+  ch3_bridge:'پل خاکستر را در ویرانه‌های غرب پس بگیر (کلید N).',
+  ch3_camp:'به اردوگاه دومِ خاکستر (شمال‌غرب) حمله کن و فرماندهانش را بگیر (کلید N).',
+  end2:'فصل سوم تمام شد. راه غروب بسته است، اما لشکرهای دیگر هنوز در راهند.'
 };
 const STONE_TEXT=[
   '«سال قحطی، مه‌بانو دختر آسیابان آب را از گندم‌ها دور نگه داشت. هیچ‌کس تشکر نکرد.»',
@@ -42,6 +46,9 @@ function stageTarget(){
     case 'recruit': return NPCS[3];
     case 'wolf': return S.wolf.step?PLACES.den:NPCS[4];
     case 'scout': return PLACES.camp;
+    case 'ch3_seal': return PLACES.quarry;
+    case 'ch3_bridge': return PLACES.ruins;
+    case 'ch3_camp': return PLACES.camp;
     default: return null;
   }
 }
@@ -78,7 +85,12 @@ function talk(id){
       {t:'هنوز آماده نیستم.',f:closeModal}]);
     if(S.stage==='siege'&&!V.raid) return say('کدخدا بهرام','برگشته‌اند. آماده‌ای؟',[{t:'بیایند.',f:()=>{ closeModal(); V.startRaid('siege'); }},{t:'نه هنوز.',f:closeModal}]);
     if(S.stage==='raid'&&!V.raid) return say('کدخدا بهرام','دیده‌بان‌ها مشعل دیده‌اند. وقتی آماده بودی زنگ را می‌زنیم.',[{t:'زنگ را بزن.',f:()=>{ closeModal(); V.startRaid('story'); }},{t:'کمی صبر کن.',f:closeModal}]);
-    if(S.stage==='end') return say('کدخدا بهرام',S.ending==='peace'?'نام مه‌بانو را بر دروازه کنده‌ایم. حالا هر که وارد می‌شود می‌خواندش.':'اگر آن شب جور دیگری تمام شده بود، شاید مه هنوز نگهبانمان بود.');
+    if(S.stage==='end'){
+      if(S.q<10) return say('کدخدا بهرام','نخست همه‌ی مأموریت‌های نیزارده را تمام کن. بعد از راه تازه حرف می‌زنیم.');
+      return say('کدخدا بهرام','سیاوش از کوه برگشته. زیر کوه دروازه‌ای باز شده که مه‌بانو بسته بود. اگر لشکر از آن رد شود، دیگر مه‌ای نیست که پنهانمان کند.',[{t:'بگو چه باید کرد.',f:()=>{ closeModal(); setStage('ch3_seal'); }},bye]);
+    }
+    if(S.stage.startsWith('ch3')) return say('کدخدا بهرام',STAGES[S.stage]);
+    if(S.stage==='end2') return say('کدخدا بهرام',S.ending==='peace'?'نام مه‌بانو را بر دروازه کنده‌ایم. حالا هر که وارد می‌شود می‌خواندش.':'اگر آن شب جور دیگری تمام شده بود، شاید مه هنوز نگهبانمان بود.');
     return say('کدخدا بهرام','مه منتظر کسی نمی‌ماند، فانوس‌دار.');
   }
   if(id==='healer'){
@@ -131,9 +143,51 @@ function storyRaidWon(kind){
       (S.ending==='peace'?'وقتی سردار افتاد، مه از مرداب برخاست و بازماندگان لشکر را در خود گم کرد. مادرت هنوز نگهبان است، این بار با رضایت.':'سردار افتاد، اما مهی نیامد که کمک کند. هر شب باید خودتان نگهبانی بدهید.')+' '+
       (S.plan==='people'?'اهالی نیزارده فهمیدند می‌توانند از خود دفاع کنند.':'اهالی تو را «دیوار نیزارده» می‌نامند.')+(S.grain==='mercy'?' پسرک گندم‌دزد پرچم روستا را بالا برد.':''),[{t:'در دنیا بگرد.',f:closeModal}]); }
 }
+/* قفل بخش‌ها: هر بخش تا رسیدن داستان به مرحله‌ی مشخص در مه غلیظ می‌ماند (نقشه و ورود) */
+const STAGE_ORDER=['start','hounds','houndsDone','herbs','stones','boss','rebuild','recruit','raid','wolf','scout','warn','siege','end','ch3_seal','ch3_bridge','ch3_camp','end2'];
+const ZONE_UNLOCK={village:'start',forest:'start',ruins:'herbs',marsh:'boss',quarry:'rebuild',den:'raid',camp:'scout'};
+const ZONE_NOTE={ruins:'مه کنار آسیاب کم شد. سنگ‌نوشته‌ها و ردّ نیزارده‌ای‌ها اینجاست.',marsh:'مه مرداب اندکی پس رفت؛ از زیر آب صدایی می‌آید.',quarry:'راه معدن جنوب باز شد. گفته‌اند زیرش دروازه‌ای هست.',den:'ردّ گرگ‌ها به کنام رسید.',camp:'اردوگاه خاکستر در مه پیداست.'};
+function zoneOpen(k){ const need=ZONE_UNLOCK[k]; if(!need) return true; return STAGE_ORDER.indexOf(S.stage)>=STAGE_ORDER.indexOf(need); }
+function zoneClamp(p){
+  for(const k in ZONE_UNLOCK){ if(zoneOpen(k)) continue; const z=PLACES[k], lim=z.r+1.5, d=Math.hypot(p.x-z.x,p.z-z.z);
+    if(d<lim){ const a=d>1e-3?Math.atan2(p.z-z.z,p.x-z.x):0; p.x=z.x+Math.cos(a)*lim; p.z=z.z+Math.sin(a)*lim;
+      const now=performance.now(); if(!zoneClamp.t||now-zoneClamp.t>2500){ zoneClamp.t=now; toast('مه غلیظ است؛ داستان هنوز این بخش را باز نکرده.'); } } }
+}
+/* مه غلیظ سه‌بعدی: استوانه‌ی نیمه‌شفاف با بافت مه که وقتی بخش باز شود کم‌کم محو می‌شود */
+const ZONE_MIST={};
+/* مه غلیظ: دیواره و سقف مات؛ پشت آن چیزی دیده نمی‌شود */
+function makeZoneMist(scene){
+  const c=document.createElement('canvas'); c.width=64; c.height=128; const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,128); gr.addColorStop(0,'rgba(150,160,170,1)'); gr.addColorStop(1,'rgba(150,160,170,1)');
+  g.fillStyle=gr; g.fillRect(0,0,64,128); for(let i=0;i<70;i++){ g.fillStyle='rgba(200,208,216,'+(.1+Math.random()*.3)+')'; g.beginPath(); g.arc(Math.random()*64,Math.random()*128,5+Math.random()*12,0,7); g.fill(); }
+  const tex=new THREE.CanvasTexture(c); tex.wrapS=tex.wrapT=THREE.RepeatWrapping; tex.repeat.set(8,1);
+  for(const k in ZONE_UNLOCK){ if(k==='village'||k==='forest') continue; const z=PLACES[k], H=40;
+    const mt=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:zoneOpen(k)?0:1,depthWrite:true,side:THREE.DoubleSide,fog:false,color:0x9aa5b0});
+    const cap=new THREE.MeshBasicMaterial({color:0x9aa5b0,transparent:true,opacity:mt.opacity,fog:false,side:THREE.DoubleSide});
+    const grp=new THREE.Group(); grp.position.set(z.x,W.height(z.x,z.z),z.z);
+    const wall=new THREE.Mesh(new THREE.CylinderGeometry(z.r,z.r,H,56,1,true),mt); wall.position.y=H/2; grp.add(wall);
+    const top=new THREE.Mesh(new THREE.CircleGeometry(z.r,56),cap); top.rotation.x=-Math.PI/2; top.position.y=H; grp.add(top);
+    grp.visible=!zoneOpen(k); scene.add(grp); ZONE_MIST[k]={grp,mt,cap}; }
+  makeZoneMist.tex=tex;
+}
+function zoneMistUpdate(){
+  for(const k in ZONE_MIST){ const m=ZONE_MIST[k], target=zoneOpen(k)?0:1;
+    m.mt.opacity+=(target-m.mt.opacity)*.03; m.cap.opacity=m.mt.opacity;
+    m.grp.visible=m.mt.opacity>.01; }
+  if(makeZoneMist.tex) makeZoneMist.tex.offset.x+=.0006;
+}
+function zoneTick(){
+  zoneMistUpdate();
+  S.zones=S.zones||{};
+  for(const k in ZONE_UNLOCK){ if(!S.zones[k]&&zoneOpen(k)){ S.zones[k]=1; if(ZONE_NOTE[k]){ toast('بخش تازه: '+PLACES[k].name); toast(ZONE_NOTE[k]); beep(420,.4,'triangle'); } } }
+}
 function storyTick(){
+  zoneTick();
   if(S.stage==='rebuild'&&S.village.walls&&S.village.barracks) setStage('recruit');
   if(S.stage==='recruit'&&S.army.length>=3) setStage('raid');
   if(S.stage==='wolf'&&S.wolf.tamed) setStage('scout');
   if(S.stage==='scout'&&S.captainDead) setStage('warn');
+  if(S.stage==='ch3_seal'&&S.q>=11) setStage('ch3_bridge');
+  if(S.stage==='ch3_bridge'&&S.q>=12) setStage('ch3_camp');
+  if(S.stage==='ch3_camp'&&S.q>=13){ setStage('end2'); S.xp+=800; S.coins+=400; levelCheck(); toast('فصل سوم تمام شد! +400 سکه'); }
 }

@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const KEY='lantern-save-v2';
-const fresh=()=>({stage:'start',hounds:0,herbs:0,potions:2,coins:20,xp:0,lvl:1,blade:0,read:[],contract:0,golemDead:false,confront:false,ending:null,lamps:['village'],x:2,z:12,time:.3,wood:4,stone:0,meat:0,raids:0,army:[],wolf:{tamed:false,trust:0,step:0,freed:false,fedAt:0},village:{houses:0,walls:0,barracks:0,keep:0,market:0,garden:0,forge:0},child:0,grain:null,plan:null,captainDead:false,sword:false,workers:{wood:0,stone:0},q:0,qOn:false,day:1,sens:1,low:false});
+const fresh=()=>({stage:'start',diff:2,hounds:0,herbs:0,potions:2,coins:20,xp:0,lvl:1,blade:0,read:[],contract:0,golemDead:false,confront:false,ending:null,lamps:['village'],x:2,z:12,time:.3,wood:4,stone:0,meat:0,raids:0,army:[],wolf:{tamed:false,trust:0,step:0,freed:false,fedAt:0},village:{houses:0,walls:0,barracks:0,keep:0,market:0,garden:0,forge:0},child:0,grain:null,plan:null,captainDead:false,sword:false,workers:{wood:0,stone:0},q:0,qOn:false,day:1,sens:1,low:false});
 let S=fresh();
 const P={hp:100,st:100,fo:100,yaw:Math.PI,atk:null,dodge:0,dx:0,dz:0,ward:0,inv:0,flameCd:0,walk:0,dead:false};
 let renderer,scene,camera,hero,sun,hemi,mapImg,started=false,paused=true,boss=null,clock=0;
@@ -20,7 +20,7 @@ let ac=null;
 function beep(f,d,type,v){ if(!ac) return; const o=ac.createOscillator(),g=ac.createGain(); o.type=type||'sine'; o.frequency.value=f; g.gain.setValueAtTime(v||.06,ac.currentTime); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+d); }
 
 /* رابط */
-function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; $('toasts').appendChild(d); setTimeout(()=>d.remove(),3000); }
+function toast(t,kind){ report(t,kind); const d=document.createElement('div'); d.className='toast'; d.textContent=t; $('toasts').appendChild(d); setTimeout(()=>d.remove(),3000); }
 function dialog(title,text,choices){
   paused=true; for(const k in keys) keys[k]=false; if(document.pointerLockElement) document.exitPointerLock();
   const b=$('box'); b.innerHTML='<h2></h2><p></p><div class="choices"></div>'; b.querySelector('h2').textContent=title; b.querySelector('p').textContent=text;
@@ -30,15 +30,26 @@ function dialog(title,text,choices){
 function closeModal(){ $('modal').classList.add('hidden'); $('box').innerHTML=''; paused=false; lockMouse(); }
 function lockMouse(){ if(!started||matchMedia('(pointer:coarse)').matches) return; const c=$('game'); if(document.pointerLockElement!==c&&c.requestPointerLock){ try{ const r=c.requestPointerLock(); if(r&&r.catch) r.catch(()=>{}); }catch(e){} } }
 
+/* پیکان کوچک: موقعیت و جهت آرمان روی نقشه */
+function drawHeroArrow(g,a,b,size){ g.save(); g.translate(a,b); g.rotate(Math.PI-P.yaw); g.fillStyle='#fff'; g.strokeStyle='#111'; g.lineWidth=1; g.beginPath(); g.moveTo(0,-size); g.lineTo(size*.7,size*.7); g.lineTo(0,size*.3); g.lineTo(-size*.7,size*.7); g.closePath(); g.fill(); g.stroke(); g.restore(); }
 function drawMarkers(g,sc,tx){
   const dot=(x,z,c,r)=>{ const [a,b]=tx(x,z); g.fillStyle=c; g.beginPath(); g.arc(a,b,r*sc,0,7); g.fill(); };
+  /* نشانه‌ی هدف: ستاره برای مرحله‌ی داستان، مربع برای مأموریت؛ کنار لبه هم کلمپ می‌شود (مینی‌مپ) */
+  const mark=(x,z,c,r,shape)=>{ const [a,b]=tx(x,z), R=r*sc; g.fillStyle=c; g.strokeStyle='#111'; g.lineWidth=1.2; g.beginPath();
+    if(shape==='square') g.rect(a-R*.8,b-R*.8,R*1.6,R*1.6);
+    else for(let i=0;i<10;i++){ const ang=-Math.PI/2+i*Math.PI/5, rr=i%2?R*.45:R; g[i?'lineTo':'moveTo'](a+Math.cos(ang)*rr,b+Math.sin(ang)*rr); }
+    g.closePath(); g.fill(); g.stroke(); };
+  /* مه غلیظ روی بخش‌های قفل‌شده */
+  for(const k in ZONE_UNLOCK){ if(zoneOpen(k)) continue; const z=PLACES[k], [cx,cy]=tx(z.x,z.z), [ex]=tx(z.x+z.r,z.z), rr=Math.abs(ex-cx);
+    g.fillStyle='rgb(92,100,110)'; g.beginPath(); g.arc(cx,cy,rr,0,7); g.fill();
+    g.fillStyle='#e6eaef'; g.font='bold '+Math.max(12,rr*.35)+'px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('؟',cx,cy); g.textBaseline='alphabetic'; }
   for(const l of W.lamps) if(S.lamps.includes(l.id)) dot(l.x,l.z,'#ffcf6a',3);
   for(const n of npcs) dot(n.x,n.z,'#7fd1ff',2.5);
-  const t=stageTarget(); if(t) dot(t.x,t.z,'#ff5a3c',4.5);
+  const t=stageTarget(); if(t) mark(t.x,t.z,'#ff5a3c',6.5,'star');
   if(S.wolf.tamed&&A.wolf) dot(A.wolf.x,A.wolf.z,'#ffa030',2.5);
   for(const s of A.soldiers) dot(s.x,s.z,'#6fa8ff',1.6);
   if(V.raid) for(const e of V.raid.list) if(e.hp>0) dot(e.x,e.z,'#ff2222',3);
-  if(S.qOn){ const q=PLACES[MISSIONS[S.q][1]]; dot(q.x,q.z,'#3cff8a',5); }
+  if(S.qOn){ const q=PLACES[MISSIONS[S.q][1]]; mark(q.x,q.z,'#3cff8a',5.5,'square'); }
   if(S.contract===1) dot(PLACES.quarry.x,PLACES.quarry.z,'#c77dff',4);
 }
 function openMap(){
@@ -48,8 +59,8 @@ function openMap(){
   const c=document.createElement('canvas'); c.id='map'; c.width=c.height=600; $('box').insertBefore(c,$('box').querySelector('.choices'));
   const g=c.getContext('2d'), tx=(x,z)=>[(x+W.HALF)/W.SIZE*600,(z+W.HALF)/W.SIZE*600];
   g.drawImage(mapImg,0,0,600,600); drawMarkers(g,2,tx);
-  g.font='16px Tahoma'; g.textAlign='center'; g.fillStyle='#fff'; for(const k in PLACES){ const [a,b]=tx(PLACES[k].x,PLACES[k].z); g.fillText(PLACES[k].name,a,b-16); }
-  const [a,b]=tx(hero.position.x,hero.position.z); g.fillStyle='#fff'; g.fillRect(a-5,b-5,10,10);
+  g.font='16px Tahoma'; g.textAlign='center'; g.fillStyle='#fff'; for(const k in PLACES){ if(!zoneOpen(k)) continue; const [a,b]=tx(PLACES[k].x,PLACES[k].z); g.fillText(PLACES[k].name,a,b-16); }
+  const [a,b]=tx(hero.position.x,hero.position.z); drawHeroArrow(g,a,b,11);
 }
 function openJournal(){
   dialog('دفترچه فانوس‌دار',[
@@ -68,8 +79,18 @@ function openJournal(){
 function applyQuality(){ renderer.setPixelRatio(S.low?1:Math.min(devicePixelRatio,1.5)); sun.castShadow=!S.low; resize(); }
 
 /* دشمن‌ها */
+/* سختی: ضریب d. منابع بر d تقسیم می‌شود (کمتر)، جان و ضربه‌ی دشمن در d ضرب می‌شود */
+const WOLF_EVERY={1:5,2:4,3:3,4:2,5:1};
+const gainAmt=n=>Math.max(1,Math.round(n/(S.diff||1)));
+/* انبار: ظرفیت هر جنس (هیزم، سنگ، گوشت، مه‌گل) */
+const CAP_BASE=120, CAP_PER=220, STORABLE={wood:1,stone:1,meat:1,herbs:1};
+const capOf=()=>CAP_BASE+(S.village.storage||0)*CAP_PER;
+function addRes(k,n){ if(!STORABLE[k]){ S[k]+=n; return n; } const got=Math.max(0,Math.min(n,capOf()-S[k])); S[k]+=got; if(got<n) report('انبار برای '+({wood:'هیزم',stone:'سنگ',meat:'گوشت',herbs:'مه‌گل'}[k])+' پر است','bad'); return got; }
+/* گزارش‌ها: آخرین پیام‌ها زیر پنل منابع */
+const LOG=[];
+function report(t,kind){ LOG.unshift({t,kind:kind||''}); LOG.length=Math.min(LOG.length,6); }
 function spawn(kind,x,z){
-  const k=KINDS[kind], m=k.make(); m.position.set(x,W.height(x,z),z); scene.add(m);
+  const base=KINDS[kind], d=S.diff||1, k=Object.assign({},base,{hp:Math.round(base.hp*d),dmg:Math.round(base.dmg*d)}), m=k.make(); m.position.set(x,W.height(x,z),z); scene.add(m);
   const mats=[]; m.traverse(o=>{ if(o.material&&o.material.emissive){ o.material=o.material.clone(); mats.push(o.material); } });
   const e={kind,k,m,mats,hp:k.hp,x,z,home:{x,z},aggro:false,wind:0,cool:1,flash:0,stun:0,respawn:0,wx:x,wz:z,walk:0};
   enemies.push(e); return e;
@@ -145,7 +166,7 @@ function interaction(){
   for(const h of W.herbs) if(h.g.visible&&dist(x,z,h.x,h.z)<2.6) return {label:'چیدن مه‌گل',f:()=>{ h.g.visible=false; h.t=120; S.herbs++; beep(760,.15); toast('مه‌گل: '+S.herbs); save(); }};
   for(const s of W.stones) if(dist(x,z,s.x,s.z)<3.4) return {label:'خواندن سنگ‌نوشته',f:()=>readStone(s.i)};
   if(dist(x,z,V.board.x,V.board.z)<3.6) return {label:'دیوان روستا (ساخت و ارتقا)',f:V.menu};
-  for(const n of W.nodes) if(n.g.visible&&dist(x,z,n.x,n.z)<3.2) return {label:n.type==='wood'?'برداشتن هیزم':'کندن سنگ',f:()=>{ n.g.visible=false; n.t=90; const q=3+Math.floor(Math.random()*3); S[n.type]+=q; beep(n.type==='wood'?200:120,.2,'square'); toast((n.type==='wood'?'هیزم':'سنگ')+' +'+q); save(); }};
+  for(const n of W.nodes) if(n.g.visible&&dist(x,z,n.x,n.z)<3.2) return {label:n.type==='wood'?'برداشتن هیزم':'کندن سنگ',f:()=>{ n.g.visible=false; n.t=90; const q=3+Math.floor(Math.random()*3), got=addRes(n.type,gainAmt(q)); beep(n.type==='wood'?200:120,.2,'square'); toast((n.type==='wood'?'هیزم':'سنگ')+' +'+got); save(); }};
   const w=A.wolf;
   if(S.stage==='wolf'&&S.wolf.step&&!S.wolf.tamed&&w&&dist(x,z,w.x,w.z)<4.5){
     if(enemies.some(e=>e.hp>0&&dist(e.x,e.z,w.x,w.z)<18)) return {label:'اول سگ‌ها را دور کن',f:()=>toast('سگ‌ها هنوز اطراف کنام‌اند')};
@@ -179,7 +200,7 @@ function updatePlayer(dt){
   const inCombat=enemies.some(e=>e.aggro&&e.hp>0);
   if(sprint&&inCombat) P.st-=14*dt; else if(!P.atk) P.st=Math.min(100,P.st+28*dt);
   P.fo=Math.min(100,P.fo+9*dt); if(!enemies.some(e=>e.aggro&&e.hp>0&&dist(e.x,e.z,p.x,p.z)<40)) P.hp=Math.min(maxHp(),P.hp+2*dt);
-  W.resolve(p,.55); p.y=Math.max(-.6,W.height(p.x,p.z)); hero.rotation.y=P.yaw;
+  W.resolve(p,.55); zoneClamp(p); p.y=Math.max(-.6,W.height(p.x,p.z)); hero.rotation.y=P.yaw;
   const swing=m.len>0?Math.sin(P.walk)*.7:0; u.legs[0].rotation.x=swing; u.legs[1].rotation.x=-swing; u.arms[1].rotation.x=swing*.7;
   u.arms[0].rotation.set(-swing*.4,0,0);
   if(P.atk){ const a=P.atk; a.t+=dt; const k=a.t/a.dur;
@@ -251,8 +272,11 @@ function updateEnemies(dt,night){
 const C3=(h)=>lin(h);
 function updateSky(dt){
   const before=S.time; S.time=(S.time+dt/480)%1;
-  if(dt&&S.time<before){ S.day++; V.newDay(); if(['wolf','scout','warn','end'].includes(S.stage)) S.raidDue=S.day%3===0; }
-  if(dt&&S.raidDue&&S.time>.55&&!V.raid){ S.raidDue=false; V.startRaid(['wolves','monsters','army'][Math.floor(S.day/3)%3]); }
+  if(dt&&S.time<before){ S.day++; V.newDay();
+    if(['wolf','scout','warn','end'].includes(S.stage)&&S.day%3===0) S.raidDue=true;
+    /* گله‌ی گرگ: بسته به سختی هر چند روز یک بار (سختی ۵ = هر روز) */
+    if(STAGE_ORDER.indexOf(S.stage)>=STAGE_ORDER.indexOf('rebuild')&&S.day-(S.wolfDay||0)>=WOLF_EVERY[S.diff||2]){ S.wolfDay=S.day; S.wolfDue=true; } }
+  if(dt&&S.time>.55&&!V.raid){ if(S.wolfDue){ S.wolfDue=false; V.startRaid('wolves'); } else if(S.raidDue){ S.raidDue=false; V.startRaid(['monsters','army'][Math.floor(S.day/3)%2]); } }
   const s=Math.sin(S.time*Math.PI*2),day=smooth(-.2,.35,s),dusk=Math.max(0,1-Math.abs(s)*3.2);
   const top=C3(0x070d1c).lerp(C3(0x4478b8),day), hor=C3(0x18233a).lerp(C3(0xbfd0d8),day).lerp(C3(0xe08850),dusk*.75);
   const inMarsh=smooth(110,50,dist(hero.position.x,hero.position.z,PLACES.marsh.x,PLACES.marsh.z))*(S.ending?0:1);
@@ -272,7 +296,11 @@ function updateSky(dt){
 function updateHud(night){
   $('hpFill').style.width=P.hp/maxHp()*100+'%'; $('hpText').textContent=Math.ceil(P.hp)+' / '+maxHp();
   $('stFill').style.width=Math.max(0,P.st)+'%'; $('foFill').style.width=P.fo+'%';
-  $('meta').textContent='سطح '+S.lvl+' · '+S.coins+' سکه · معجون '+S.potions+' · مه‌گل '+S.herbs+' · هیزم '+S.wood+' · سنگ '+S.stone+' · گوشت '+S.meat+' · سرباز '+S.army.length+' · '+(night?'☾ شب':'☀ روز');
+  const cell=(lab,val,cap)=>`<div class="res"><span>${lab}</span><b>${val}${cap?'<small>/'+cap+'</small>':''}</b></div>`;
+  const pv=`${S.lvl}|${S.coins}|${S.wood}|${S.stone}|${S.meat}|${S.herbs}|${S.potions}|${S.army.length}|${S.workers.wood}|${S.workers.stone}|${S.day}|${night}|${S.village.storage}|${LOG.map(l=>l.t).join('')}`;
+  if(pv!==updateHud.pv){ updateHud.pv=pv;
+    $('meta').innerHTML=`<div class="panel"><div class="ptitle">سطح ${S.lvl} · روز ${S.day} · ${night?'شب':'روز'}</div><div class="grid">${cell('سکه',S.coins)}${cell('هیزم',S.wood,capOf())}${cell('سنگ',S.stone,capOf())}${cell('گوشت',S.meat,capOf())}${cell('مه‌گل',S.herbs,capOf())}${cell('معجون',S.potions)}${cell('سرباز',S.army.length+'/'+A.cap())}${cell('کارگر',(S.workers.wood||0)+(S.workers.stone||0))}</div></div>`;
+    $('log').innerHTML=LOG.map(l=>`<div class="${l.kind}">${l.t}</div>`).join(''); }
   const q=questText(); if($('quest').innerHTML!==q) $('quest').innerHTML=q;
   const t=P.target&&P.target.hp>0&&P.target.aggro?P.target:enemies.find(e=>e.aggro&&e.hp>0&&e.k.elite);
   $('enemyBar').classList.toggle('hidden',!t); if(t){ $('enemyName').textContent=t.k.name; $('enemyFill').style.width=t.hp/t.k.hp*100+'%'; }
@@ -372,12 +400,17 @@ function begin(data){
   sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); const sc=sun.shadow.camera; sc.left=sc.bottom=-55; sc.right=sc.top=55; sc.near=10; sc.far=220; sun.shadow.bias=-.0004; sun.shadow.normalBias=.5;
   GFX.makeSky(scene,renderer);
   W.build(scene); V.init(scene); mapImg=W.mapImage(); GFX.u.sunDir.value.set(.4,.6,.5).normalize(); GFX.setEnv(.6);
-  for(const n of NPCS){ const m=humanoid({cloth:n.cloth,hair:n.hair}); m.position.set(n.x,W.height(n.x,n.z),n.z); m.rotation.y=Math.atan2(-n.x,-n.z); scene.add(m); W.addCollider(n.x,n.z,.6); npcs.push(n);
-    const mark=mesh(new THREE.OctahedronGeometry(.28),new THREE.MeshBasicMaterial({color:0x7fd1ff}),0,3.3,0,m); mark.scale.y=1.7; }
-  hero=makeHero(); scene.add(hero); hero.position.set(2,W.height(2,12),12);
   camera.position.set(30,28,45); camera.lookAt(0,4,0);
-  resize(); bindInput(); requestAnimationFrame(loop);
-  const data=load(); if(data){ $('btnContinue').classList.remove('hidden'); $('btnContinue').onclick=()=>begin(data); }
-  $('btnNew').onclick=()=>begin(fresh());
+  resize(); bindInput();
+  $('btnNew').disabled=true; $('btnNew').textContent='در حال بارگذاری مدل‌ها…';
+  MODELS.load().then(()=>{
+    for(const n of NPCS){ const gm=MODELS.make(NPC_MODEL[n.id]); n.styled=!!gm; const m=gm||humanoid({cloth:n.cloth,hair:n.hair}); m.position.set(n.x,W.height(n.x,n.z),n.z); m.rotation.y=Math.atan2(-n.x,-n.z); scene.add(m); W.addCollider(n.x,n.z,.6); npcs.push(n);
+      const mark=mesh(new THREE.OctahedronGeometry(.28),new THREE.MeshBasicMaterial({color:0x7fd1ff}),0,3.3,0,m); mark.scale.y=1.7; }
+    hero=makeHero(); scene.add(hero); hero.position.set(2,W.height(2,12),12); makeZoneMist(scene);
+    requestAnimationFrame(loop);
+    const data=load(); if(data){ $('btnContinue').classList.remove('hidden'); $('btnContinue').onclick=()=>begin(data); }
+    $('btnNew').disabled=false; $('btnNew').textContent='بازی تازه';
+    $('btnNew').onclick=()=>begin(Object.assign(fresh(),{diff:+$('diff').value}));
+  });
   setInterval(()=>{ if(!paused) save(); },5000);
 })();

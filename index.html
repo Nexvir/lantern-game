@@ -14,6 +14,7 @@
     <div class="bar st"><i id="stFill"></i></div>
     <div class="bar fo"><i id="foFill"></i></div>
     <div id="meta"></div>
+    <div id="log"></div>
   </div>
   <div id="side">
     <canvas id="mini" width="160" height="160"></canvas>
@@ -50,13 +51,17 @@
   <h1>فانوس‌دار</h1>
   <p>مه از مرداب بالا آمده و نیزارده شب‌ها در را قفل می‌کند. تو آرمان هستی، آخرین فانوس‌دار.</p>
   <div class="row"><button id="btnContinue" class="hidden">ادامه</button><button id="btnNew">بازی تازه</button></div>
+  <div class="row"><label for="diff">سختی:</label><select id="diff"><option value="1">۱ — آسان</option><option value="2" selected>۲ — معمولی</option><option value="3">۳ — سخت</option><option value="4">۴ — بسیار سخت</option><option value="5">۵ — کابوس</option></select></div>
   <p class="keys">WASD حرکت · Shift دویدن · حرکت موس: چرخش دوربین (Esc برای آزاد شدن موس) · کلیک چپ ضربه · کلیک راست ضربه سنگین · Space جاخالی · Q شعله · E سپر نور · R معجون · F تعامل · B روستا · G سربازان · H گرگ · Z زوزه</p>
   <p id="err"></p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/gfx.js"></script>
 <script src="js/world.js"></script>
+<script src="js/lib/GLTFLoader.js"></script>
+<script src="js/models-data.js"></script>
 <script src="js/entities.js"></script>
+<script src="js/models.js"></script>
 <script src="js/village.js"></script>
 <script src="js/allies.js"></script>
 <script src="js/story.js"></script>

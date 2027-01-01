@@ -59,7 +59,9 @@ function equipSword(){ const w=hero.userData.weapon; if(w.userData.sun) return; 
 const MISSIONS=[
   ['گشت جنگل','forest',{hound:3}],['کمین کمانداران','ruins',{archer:4}],['گلهٔ گرگ‌ها','den',{wolfpack:9}],['مرداب بیدار','marsh',{drowned:6}],
   ['پیشقراول خاکستر','camp',{ashen:5,archer:3}],['دزدان معدن','quarry',{ashen:2}],['شب زوزه','forest',{wolfpack:10,hound:6}],['دژ ویرانه','ruins',{ashen:9,archer:6}],
-  ['غول مرداب','marsh',{ogre:2,drowned:7}],['آخرین لشکر','camp',{ashen:12,archer:8,warlord:1}]];
+  ['غول مرداب','marsh',{ogre:2,drowned:7}],['آخرین لشکر','camp',{ashen:12,archer:8,warlord:1}],
+  /* فصل سوم: راه غروب */
+  ['دروازه‌ی غروب','quarry',{ashen:8,archer:4,ogre:1}],['پل خاکستر','ruins',{ashen:10,archer:6,captain:1}],['اردوگاه سردار دوم','camp',{ashen:14,archer:8,captain:2}]];
 const V3={workers:[],list:[],
   start(){
     for(const n of npcs) if(!n.styled){ n.styled=true; const m=scene.children.find(o=>o.userData.body&&Math.abs(o.position.x-n.x)<.1&&Math.abs(o.position.z-n.z)<.1); if(m){ n.m=m; LOOK[n.id](m,m.userData); } }
@@ -73,26 +75,31 @@ const V3={workers:[],list:[],
     const m=MISSIONS[S.q];
     dialog('مردم و مأموریت‌ها','هیزم‌شکن: '+S.workers.wood+' · سنگ‌کن: '+S.workers.stone+' · بیکار: '+free+' (هر خانه +۲)\nمأموریت‌های تکمیل‌شده: '+S.q+'/'+MISSIONS.length,[
       job('➕ هیزم‌شکن','wood',1),job('➖ هیزم‌شکن','wood',-1),job('➕ سنگ‌کن','stone',1),job('➖ سنگ‌کن','stone',-1),
-      {t:!m?'همه مأموریت‌ها تمام شد':S.qOn?'در حال انجام: '+m[0]:'شروع مأموریت: '+m[0]+' ('+Object.values(m[2]).reduce((a,b)=>a+b)+' دشمن، '+PLACES[m[1]].name+')',dis:!m||S.qOn,f:()=>{ S.qOn=true; V3.spawnMission(); save(); closeModal(); toast('مأموریت: '+m[0]); }},
+      {t:!m?'همه مأموریت‌ها تمام شد':S.qOn?'در حال انجام: '+m[0]:'شروع مأموریت: '+m[0]+' ('+Object.values(m[2]).reduce((a,b)=>a+b)+' دشمن، '+PLACES[m[1]].name+')',dis:!m||S.qOn||!zoneOpen(m[1]),f:()=>{ S.qOn=true; V3.spawnMission(); save(); closeModal(); toast('مأموریت: '+m[0]); }},
       {t:'بستن',f:closeModal}]);
   },
   syncWorkers(){ for(const w of this.workers) scene.remove(w.m); this.workers=[];
-    ['wood','stone'].forEach(type=>{ for(let i=0;i<S.workers[type];i++){ const n=this.workers.length,m=humanoid({cloth:COLORS[n%6],hair:n%2?0x222222:0x8a3a1a});
-      part(m.userData,.6,.14,.6,type==='wood'?0x8a6036:0x777777,0,2.6,0); m.scale.setScalar(.9+(n%3)*.06); const x=(n%4)*2-3,z=-15-Math.floor(n/4)*2; m.position.set(x,W.height(x,z),z); scene.add(m);
+    ['wood','stone'].forEach(type=>{ for(let i=0;i<S.workers[type];i++){ const n=this.workers.length,gm=MODELS.make(type==='wood'?'worker-wood':'worker-stone'),m=gm||humanoid({cloth:COLORS[n%6],hair:n%2?0x222222:0x8a3a1a});
+      if(!gm) part(m.userData,.6,.14,.6,type==='wood'?0x8a6036:0x777777,0,2.6,0); m.scale.setScalar(.9+(n%3)*.06); const x=(n%4)*2-3,z=-15-Math.floor(n/4)*2; m.position.set(x,W.height(x,z),z); scene.add(m);
       this.workers.push({type,m,x,z,hx:x,hz:z,work:0,load:0,walk:0,name:WORKER_NAMES[n%8]+(type==='wood'?' (چوب)':' (سنگ)')}); } }); },
   update(dt){
     if(S.stage==='end'&&!S.sword){ S.sword=true; save(); dialog('خورشیدتیغ','پاداش پایان داستان: شمشیر خورشید (+۳۰ آسیب).\nمأموریت‌های تازه و کارگرها: کلید N',[{t:'برش دار.',f:closeModal}]); }
     if(S.sword) equipSword();
     for(const w of this.workers){
       let tx=w.hx,tz=w.hz,node=null;
+      /* کارگر وقتی دشمن نزدیک شد فرار می‌کند و یک بار گزارش می‌دهد */
+      const foe=V.raid&&enemies.find(e=>e.hp>0&&dist(e.x,e.z,w.x,w.z)<16);
+      if(foe){ if(!w.fled){ w.fled=true; report(w.name.split(' (')[0]+' خطر را دید و فرار کرد','bad'); } w.fleeing=true; }
+      else if(!V.raid) { w.fled=false; w.fleeing=false; }
+      if(w.fleeing){ walkTo(w,w.x,-90,11,dt,.35); w.m.position.set(w.x,W.height(w.x,w.z),w.z); w.walk+=dt*12; const l=w.m.userData.legs; l[0].rotation.x=Math.sin(w.walk)*.6; l[1].rotation.x=-l[0].rotation.x; continue; }
       if(!V.raid&&!w.load){ let bd=1e9; for(const n of W.nodes) if(n.type===w.type){ const d=dist(n.x,n.z,w.x,w.z); if(n.g.visible&&d<bd){ bd=d; node=n; } } if(node){ tx=node.x; tz=node.z; } }
       const d=dist(w.x,w.z,tx,tz); let moving=false;
       if(node&&d<2.4){ w.work+=dt; w.m.userData.arms[0].rotation.x=-1.5+Math.sin(clock*9); if(w.work>4){ w.work=0; w.load=3; node.g.visible=false; node.t=60; } }
-      else { w.m.userData.arms[0].rotation.x=0; moving=walkTo(w,tx,tz,7,dt,.35); if(w.load&&d<2.5){ S[w.type]+=w.load; w.load=0; } }
+      else { w.m.userData.arms[0].rotation.x=0; moving=walkTo(w,tx,tz,7,dt,.35); if(w.load&&d<2.5){ const got=addRes(w.type,gainAmt(w.load)); if(got) report(w.name.split(' (')[0]+' '+(w.type==='wood'?'هیزم':'سنگ')+' +'+got+' آورد','good'); w.load=0; } }
       if(moving) w.walk+=dt*10; const l=w.m.userData.legs; l[0].rotation.x=moving?Math.sin(w.walk)*.6:0; l[1].rotation.x=-l[0].rotation.x;
       w.m.position.set(w.x,W.height(w.x,w.z),w.z); tag(w.m,w.name,60,60,'#c9a23a');
     }
-    if(S.qOn&&this.list.length&&this.list.every(e=>e.hp<=0)){ const c=80+S.q*40; S.coins+=c; S.xp+=100+S.q*40; S.q++; S.qOn=false; for(const e of this.list) enemies.splice(enemies.indexOf(e),1); this.list=[]; toast('مأموریت تمام شد! +'+c+' سکه'); levelCheck(); save(); }
+    if(S.qOn&&this.list.length&&this.list.every(e=>e.hp<=0)){ const c=80+S.q*40; S.coins+=c; S.xp+=100+S.q*40; S.q++; S.qOn=false; for(const e of this.list) enemies.splice(enemies.indexOf(e),1); this.list=[]; toast('جایزه مأموریت +'+c+' سکه','gold'); levelCheck(); save(); }
     tag(hero,'آرمان',P.hp,maxHp(),'#d33');
     for(const n of npcs) if(n.m) tag(n.m,n.name,100,100,'#39c');
     for(const s of A.soldiers) tag(s.m,s.d.name,s.hp,s.max,'#3a8');
