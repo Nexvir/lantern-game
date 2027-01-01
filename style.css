@@ -55,3 +55,5 @@ button:hover{background:#2a363b}button:disabled{opacity:.4;cursor:default}
 #log div{padding:2px 0;color:#e3dcc9;border-bottom:1px dotted #3a3220}
 #log div:last-child{border-bottom:none}
 #log div.bad{color:#f08a7a}#log div.good{color:#9fe0a0}#log div.gold{color:#f0cf7a}
+
+#map{display:block;margin:0 auto 8px;width:min(480px,100%);max-height:50vh;aspect-ratio:1/1;height:auto}

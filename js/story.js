@@ -70,6 +70,12 @@ function setStage(s){ S.stage=s; toast('مأموریت تازه: '+STAGES[s]); b
 const bye={t:'بدرود.',f:()=>closeModal()};
 const say=(who,text,opts)=>dialog(who,text,opts||[bye]);
 
+/* گلنار به لشکر می‌پیوندد: کماندار درجه ۲ با نام خودش، و دیگر در روستا قابل گفت‌وگو نیست */
+function golnarJoin(){
+  S.golnar=true; S.army.push({name:'گلنار',type:'bow',rank:2});
+  const e=npcs.find(n=>n.id==='hunter'); if(e){ e.gone=true; if(e.m) e.m.visible=false; }
+  A.sync(); beep(520,.25,'triangle'); toast('گلنار به لشکر پیوست (کماندار درجه ۲)'); save();
+}
 /* بهرام بعد از نبرد نهایی گریخت؛ گلنار او را در اردوگاه گرفت. سیاوش خبر راه غروب را می‌دهد */
 function bahramGone(how){
   S.bahram=how; const e=npcs.find(n=>n.id==='elder'); if(e){ e.gone=true; if(e.m) e.m.visible=false; } save();
@@ -113,6 +119,8 @@ function talk(id){
     return say('رستم آهنگر','آهن خوب دارم، حوصله کم. سکه‌هایت: '+S.coins+' · تیغ '+S.blade+'/'+cap,opts);
   }
   if(id==='hunter'){
+    if((S.stage==='warn'||S.stage==='siege')&&!S.golnar) { const full=A.cap()<=S.army.length; return say('گلنار','بهرام نمی‌تواند تنها بایستد. من هم می‌آیم. تیرهایم از بالای دیوار تا دروازه می‌رسند. می‌خواهم کمک کنم.'+(full?' (سربازخانه جا ندارد؛ اول جای بیشتری بساز.)':''),[{t:'بیا کنارم بایست.',dis:full,f:()=>{ closeModal(); golnarJoin(); }},{t:'نه، خودم تنها کافی‌ام.',f:closeModal}]); }
+    if(S.golnar) return say('گلنار','کنار دیوار منتظرتم. تیر تو، تیر من.');
     if(S.wolf.tamed) return say('گلنار','زغال تو را انتخاب کرده. H: بمان یا بیا. Z: زوزه.');
     if(S.stage!=='wolf') return say('گلنار','رد پای گرگ بزرگی در شمال‌شرق دیده‌ام. هنوز وقتش نیست سراغش بروی.');
     return say('گلنار','اسمش زغال است. مادرش را سربازان خاکستر کشتند. خودش در تله گیر کرده و سگ‌های مه دورش می‌چرخند. اول سگ‌ها را دور کن، تله را باز کن، بعد سه بار با گوشت نزدیکش شو. گوشت از سگ‌های مه می‌افتد.',[{t:'می‌روم. (۲ تکه گوشت بگیر)',f:()=>{ S.wolf.step=1; S.meat+=2; closeModal(); save(); }}]);
