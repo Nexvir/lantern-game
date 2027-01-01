@@ -208,8 +208,9 @@ function updatePlayer(dt){
   P.fo=Math.min(100,P.fo+9*dt); if(!enemies.some(e=>e.aggro&&e.hp>0&&dist(e.x,e.z,p.x,p.z)<40)) P.hp=Math.min(maxHp(),P.hp+2*dt);
   W.resolve(p,.55); zoneClamp(p); p.y=Math.max(-.6,W.height(p.x,p.z)); hero.rotation.y=P.yaw;
   const swing=m.len>0?Math.sin(P.walk)*.7:0; u.legs[0].rotation.x=swing; u.legs[1].rotation.x=-swing; u.arms[1].rotation.x=swing*.7;
-  u.arms[0].rotation.set(-swing*.4,0,0);
-  if(P.atk){ const a=P.atk; a.t+=dt; const k=a.t/a.dur;
+  u.arms[0].rotation.set(-.3-swing*.4,0,-.18); u.weapon.rotation.x=-.75; /* حالت آماده: اسلحه کمی بالا در دست، دست دیگر کنار بدن */
+  u.arms[1].rotation.z=.06;
+  if(P.atk){ const a=P.atk; a.t+=dt; const k=a.t/a.dur; u.weapon.rotation.x=0;
     if(a.heavy) u.arms[0].rotation.x=k<.55?-2.6*(k/.55):-2.6+3.4*Math.min(1,(k-.55)/.2);
     else u.arms[0].rotation.set(-1.4,k<.3?-1.3:-1.3+2.6*Math.min(1,(k-.3)/.4),0);
     if(!a.hit&&k>(a.heavy?.65:.45)){ a.hit=true; const reach=a.heavy?4.4:3.6;

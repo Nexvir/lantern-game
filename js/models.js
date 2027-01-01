@@ -13,16 +13,18 @@ const MODELS={ready:false,src:{},
     const s=this.src[name]; if(!s) return null;
     const model=s.clone(true); model.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
     const g=new THREE.Group(); g.add(model); g.scale.setScalar(sc||SCALE[name]||1);
-    const find=n=>model.getObjectByName(n)||new THREE.Object3D(), u={};
-    if(model.getObjectByName('LegF.L')){ /* جانور چهارپا */
+    const find=n=>MODELS.bone(model,n)||new THREE.Object3D(), u={};
+    if(MODELS.bone(model,'LegF.L')){ /* جانور چهارپا */
       u.body=find('Body'); u.head=find('Head'); u.tail=find('Tail'); u.legs=['LegF.L','LegF.R','LegR.L','LegR.R'].map(find); u.arms=[];
     } else { /* انسان و هیولای دوپا */
-      u.body=model.getObjectByName('Root')||model.getObjectByName('Fanoosdar')||model;
+      u.body=MODELS.bone(model,'Root')||MODELS.bone(model,'Fanoosdar')||model;
       u.head=find('Head'); u.legs=['Thigh.L','Thigh.R'].map(find); u.arms=['UpperArm.R','UpperArm.L'].map(find);
     }
     g.userData=u; return g;
   }
 };
+/* نام استخوان‌ها: Three.js نقطه‌ی داخل نام (مثل UpperArm.R) را حذف می‌کند و گره «UpperArmR» می‌شود */
+MODELS.bone=function(root,name){ return root.getObjectByName(name)||root.getObjectByName(name.replace(/\./g,''))||null; };
 /* قراردادن مدل ساختمان یا سلاح؛ مستقل از نمونه‌ی ساخته‌شده‌ی سربازان */
 MODELS.clonePlace=function(name,parent,x,y,z,ry,sc){ const s=this.src[name]; if(!s) return null; const m=s.clone(true); m.scale.setScalar(sc||1); m.position.set(x,y,z); m.rotation.y=ry||0;
   m.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } }); parent.add(m); return m; };

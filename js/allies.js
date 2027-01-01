@@ -12,10 +12,11 @@ function soldierName(type){
 }
 /* سرباز با مدل GLB: بدن از worker-base، زره‌ی درجه، سلاح به دست (Grip.R) یا کمر */
 function soldierModel(type,rank){
-  if(!MODELS.src['worker-base']) return soldierModelProc(type,rank);
-  const g=MODELS.make('worker-base'), u=g.userData; u.glb=true;
-  if(rank>=1) MODELS.attachNode('armor-tier'+Math.min(3,rank),g.getObjectByName('Chest')||g);
-  const hand=g.getObjectByName('Grip.R')||u.arms[0], hips=g.getObjectByName('Hips')||g;
+  /* سرباز بدنِ خودش را دارد (soldier-base)؛ تا آماده شدنش، مدل رویه‌ای زره‌پوش به جای بدن کارگر */
+  if(!MODELS.src['soldier-base']) return soldierModelProc(type,rank);
+  const g=MODELS.make('soldier-base'), u=g.userData; u.glb=true;
+  if(rank>=1) MODELS.attachNode('armor-tier'+Math.min(3,rank),MODELS.bone(g,'Chest')||g);
+  const hand=MODELS.bone(g,'Grip.R')||u.arms[0], hips=MODELS.bone(g,'Hips')||g;
   if(type==='spear'){ MODELS.attachNode(rank<=1?'weapon-spear':rank===2?'weapon-axe':'weapon-sword',hand); }
   else { const b=mesh(new THREE.TorusGeometry(.6,.04,5,14,Math.PI),mat(0x6a4a30,{tex:'wood'}),0,-.7,.25,u.arms[1]); b.rotation.set(0,Math.PI/2,-Math.PI/2);
     if(rank>=3) MODELS.attachNode('weapon-shortsword',hips); }
