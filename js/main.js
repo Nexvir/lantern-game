@@ -24,7 +24,11 @@ function toast(t,kind){ report(t,kind); const d=document.createElement('div'); d
 function dialog(title,text,choices){
   paused=true; for(const k in keys) keys[k]=false; if(document.pointerLockElement) document.exitPointerLock();
   const b=$('box'); b.innerHTML='<h2></h2><p></p><div class="choices"></div>'; b.querySelector('h2').textContent=title; b.querySelector('p').textContent=text;
-  for(const c of choices){ const btn=document.createElement('button'); btn.textContent=c.t; btn.disabled=!!c.dis; btn.onclick=c.f; b.querySelector('.choices').appendChild(btn); }
+  const wrap=b.querySelector('.choices');
+  for(const c of choices){
+    if(c.sec){ const d=document.createElement('div'); d.className='sec'; d.textContent=c.sec; wrap.appendChild(d); continue; }
+    const btn=document.createElement('button'); btn.textContent=c.t; btn.disabled=!!c.dis; btn.onclick=c.f; if(c.cls) btn.className=c.cls; wrap.appendChild(btn);
+  }
   $('modal').classList.remove('hidden');
 }
 function closeModal(){ $('modal').classList.add('hidden'); $('box').innerHTML=''; paused=false; lockMouse(); }
@@ -50,6 +54,7 @@ function drawMarkers(g,sc,tx){
   for(const s of A.soldiers) dot(s.x,s.z,'#6fa8ff',1.6);
   if(V.raid) for(const e of V.raid.list) if(e.hp>0) dot(e.x,e.z,'#ff2222',3);
   if(S.qOn){ const q=PLACES[MISSIONS[S.q][1]]; mark(q.x,q.z,'#3cff8a',5.5,'square'); }
+  if(S.stage==='portal'&&PORTAL) mark(PORTAL.x,PORTAL.z,'#9fe8ff',5.5,'star');
   if(S.contract===1) dot(PLACES.quarry.x,PLACES.quarry.z,'#c77dff',4);
 }
 function openMap(){
@@ -162,6 +167,7 @@ function particle(x,y,z,vx,vy,vz,color,life){ const m=new THREE.Mesh(particle.g|
 
 function interaction(){
   const x=hero.position.x,z=hero.position.z;
+  if(S.stage==='portal'&&PORTAL&&dist(x,z,PORTAL.x,PORTAL.z)<4.5) return {label:'ورود به پرتال',f:enterPortal};
   for(const n of npcs) if(!n.gone&&dist(x,z,n.x,n.z)<3.6) return {label:'گفت‌وگو با '+n.name,f:()=>talk(n.id)};
   for(const h of W.herbs) if(h.g.visible&&dist(x,z,h.x,h.z)<2.6) return {label:'چیدن مه‌گل',f:()=>{ h.g.visible=false; h.t=120; S.herbs++; beep(760,.15); toast('مه‌گل: '+S.herbs); save(); }};
   for(const s of W.stones) if(dist(x,z,s.x,s.z)<3.4) return {label:'خواندن سنگ‌نوشته',f:()=>readStone(s.i)};
@@ -274,9 +280,10 @@ function updateSky(dt){
   const before=S.time; S.time=(S.time+dt/480)%1;
   if(dt&&S.time<before){ S.day++; V.newDay();
     if(['wolf','scout','warn','end'].includes(S.stage)&&S.day%3===0) S.raidDue=true;
+    if(S.nightly&&!S.ashDone) S.raidDue=true;
     /* گله‌ی گرگ: بسته به سختی هر چند روز یک بار (سختی ۵ = هر روز) */
     if(STAGE_ORDER.indexOf(S.stage)>=STAGE_ORDER.indexOf('rebuild')&&S.day-(S.wolfDay||0)>=WOLF_EVERY[S.diff||2]){ S.wolfDay=S.day; S.wolfDue=true; } }
-  if(dt&&S.time>.55&&!V.raid){ if(S.wolfDue){ S.wolfDue=false; V.startRaid('wolves'); } else if(S.raidDue){ S.raidDue=false; V.startRaid(['monsters','army'][Math.floor(S.day/3)%2]); } }
+  if(dt&&S.time>.55&&!V.raid){ if(S.wolfDue){ S.wolfDue=false; V.startRaid('wolves'); } else if(S.raidDue){ S.raidDue=false; V.startRaid(S.nightly&&!S.ashDone?'nightly':['monsters','army'][Math.floor(S.day/3)%2]); } }
   const s=Math.sin(S.time*Math.PI*2),day=smooth(-.2,.35,s),dusk=Math.max(0,1-Math.abs(s)*3.2);
   const top=C3(0x070d1c).lerp(C3(0x4478b8),day), hor=C3(0x18233a).lerp(C3(0xbfd0d8),day).lerp(C3(0xe08850),dusk*.75);
   const inMarsh=smooth(110,50,dist(hero.position.x,hero.position.z,PLACES.marsh.x,PLACES.marsh.z))*(S.ending?0:1);

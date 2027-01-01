@@ -23,11 +23,15 @@ button:hover{background:#2a363b}button:disabled{opacity:.4;cursor:default}
 #vignette{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px #000a;transition:box-shadow .2s}
 #vignette.hurt{box-shadow:inset 0 0 140px #a00d}
 #modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:5;padding:14px}
-#box{background:#141b1e;border:1px solid #8a754a;border-radius:10px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto;line-height:1.9;touch-action:pan-y}
-#box h2{color:#e2b45a;margin-bottom:8px;font-size:20px}
-#box .choices{display:flex;flex-direction:column;gap:8px;margin-top:14px}
-#box .choices button{text-align:right;line-height:1.6}
-#box p{white-space:pre-line}
+#box{background:linear-gradient(180deg,#1b2428,#0f1417);border:1px solid #8a754a;border-radius:14px;box-shadow:0 14px 44px #000c,inset 0 0 0 1px #2a2218;padding:20px 22px;width:min(580px,100%);max-height:90vh;overflow:auto;line-height:1.8;touch-action:pan-y}
+#box h2{color:#e2b45a;font-size:20px;margin-bottom:2px;padding-bottom:9px;border-bottom:1px solid #4a3d24;letter-spacing:.2px}
+#box p{white-space:pre-line;color:#d6cdb8;font-size:14px;line-height:1.85;margin:10px 0 0}
+#box .choices{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+#box .choices button{text-align:right;line-height:1.55;white-space:pre-line;background:#1c262b;border:1px solid #4d4130;border-radius:8px;padding:9px 14px;font-size:14px;transition:background .15s,border-color .15s}
+#box .choices button:hover:not(:disabled){background:#263238;border-color:#b8923f}
+#box .choices button.ghost{background:transparent;border-color:#3a3328;color:#a79a7c;font-size:12.5px;padding:6px 12px;align-self:flex-start}
+#box .choices button.ghost:hover:not(:disabled){color:#e8dcc0}
+#box .sec{color:#b59a5e;font-size:12px;margin-top:10px;letter-spacing:.3px;border-bottom:1px dashed #3d3322;padding-bottom:4px}
 #map{width:100%;aspect-ratio:1;display:block;border:1px solid #6d5c3b}
 #title{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px;padding:20px;background:radial-gradient(ellipse at 50% 60%,#3a2c14 0,#0b0f12 60%)}
 #title h1{font-size:clamp(44px,10vw,84px);color:#f0c66a;text-shadow:0 0 34px #d7902b88}

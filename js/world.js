@@ -17,7 +17,8 @@ const PLACES={
   ruins:{x:-185,z:40,r:45,h:9,name:'ویرانه‌های آسیاب'},
   quarry:{x:30,z:190,r:48,h:14,name:'معدن کهنه'},
   camp:{x:-165,z:-160,r:34,h:9,name:'اردوگاه خاکستر'},
-  den:{x:135,z:-155,r:28,h:10,name:'کنام گرگ'}
+  den:{x:135,z:-155,r:28,h:10,name:'کنام گرگ'},
+  snow:{x:-215,z:-225,r:45,h:18,name:'قله‌ی برفی'}
 };
 const ROAD_KEYS=['forest','marsh','ruins','quarry'];
 function roadPoint(k,t){ const b=PLACES[k],wob=Math.sin(t*9)*7*Math.sin(t*Math.PI); return {x:b.x*t+wob,z:b.z*t+wob*.5}; }

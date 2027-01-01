@@ -53,12 +53,14 @@ A.cap=()=>S.village.barracks*3+S.village.houses;
 A.barracksMenu=function(){
   if(!S.village.barracks) return dialog('فرمانده سیاوش','بدون سربازخانه نمی‌توانم کسی را آموزش بدهم. از دیوان روستا (B) بسازش.',[{t:'باشد.',f:closeModal}]);
   const counts=S.army.reduce((a,d)=>(a[d.type]++,a),{spear:0,bow:0}), full=S.army.length>=A.cap();
-  const hire=(type,cost)=>({t:'استخدام '+(type==='spear'?'نیزه‌دار (سخت‌جان)':'کماندار (از دور)')+' — '+cost+' سکه و ۲ هیزم',dis:full||S.coins<cost||S.wood<2,f:()=>{ S.coins-=cost; S.wood-=2; S.army.push({type,rank:0}); A.sync(); beep(500,.2,'square'); save(); A.barracksMenu(); }});
+  const hire=(type,cost)=>({t:'استخدام '+(type==='spear'?'نیزه‌دار (سخت‌جان)':'کماندار (از دور)')+'\n'+cost+' سکه · ۲ هیزم',dis:full||S.coins<cost||S.wood<2,f:()=>{ S.coins-=cost; S.wood-=2; S.army.push({type,rank:0}); A.sync(); beep(500,.2,'square'); save(); A.barracksMenu(); }});
   const low=S.army.filter(d=>d.rank<S.village.barracks).sort((a,b)=>a.rank-b.rank)[0], c=low?40+low.rank*40:0;
-  dialog('فرمانده سیاوش','سربازان: '+S.army.length+'/'+A.cap()+' (نیزه‌دار '+counts.spear+'، کماندار '+counts.bow+')\nدرجه‌ها: '+(S.army.map(d=>['تازه‌کار','آموزش‌دیده','کهنه‌کار','نگهبان زبده'][d.rank]).join('، ')||'—')+'\nG: همراهی یا نگهبانی',[
+  dialog('فرمانده سیاوش','سربازان: '+S.army.length+'/'+A.cap()+' · نیزه‌دار '+counts.spear+' · کماندار '+counts.bow+'\nبرای همراهی یا نگهبانی کلید G',[
+    {sec:'استخدام'},
     hire('spear',50),hire('bow',60),
-    {t:low?'آموزش یک '+(low.type==='spear'?'نیزه‌دار':'کماندار')+' به درجه '+(low.rank+1)+' — '+c+' سکه':'همه تا سقف سربازخانه آموزش دیده‌اند',dis:!low||S.coins<c,f:()=>{ S.coins-=c; low.rank++; A.sync(); beep(700,.3,'square'); save(); A.barracksMenu(); }},
-    {t:'بستن',f:closeModal}]);
+    {sec:'آموزش'},
+    {t:low?'آموزش یک '+(low.type==='spear'?'نیزه‌دار':'کماندار')+' به درجه '+(low.rank+1)+'\n'+c+' سکه':'همه تا سقف سربازخانه آموزش دیده‌اند',dis:!low||S.coins<c,f:()=>{ S.coins-=c; low.rank++; A.sync(); beep(700,.3,'square'); save(); A.barracksMenu(); }},
+    {t:'بستن',cls:'ghost',f:closeModal}]);
 };
 function walkTo(o,tx,tz,sp,dt,rad){ if(Math.hypot(tx-o.x,tz-o.z)<.3) return false;
   const i=Math.round(o.x/NAV.c),j=Math.round(o.z/NAV.c),stuck=NAV.blocked(i,j); let wx,wz;
