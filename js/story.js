@@ -70,8 +70,15 @@ function setStage(s){ S.stage=s; toast('مأموریت تازه: '+STAGES[s]); b
 const bye={t:'بدرود.',f:()=>closeModal()};
 const say=(who,text,opts)=>dialog(who,text,opts||[bye]);
 
+/* بهرام بعد از نبرد نهایی گریخت؛ گلنار او را در اردوگاه گرفت. سیاوش خبر راه غروب را می‌دهد */
+function bahramGone(how){
+  S.bahram=how; const e=npcs.find(n=>n.id==='elder'); if(e){ e.gone=true; if(e.m) e.m.visible=false; } save();
+}
 function talk(id){
-  if(id==='captain') return A.barracksMenu();
+  if(id==='captain'){
+    if(S.stage==='end'&&S.q>=10) return say('فرمانده سیاوش','راه غروب باز شده است. بهرام گریخته و پیدا نیست. آماده‌ای برای زیر کوه؟',[{t:'آماده‌ام.',f:()=>{ closeModal(); setStage('ch3_seal'); }},{t:'هنوز نه.',f:closeModal}]);
+    return A.barracksMenu();
+  }
   if(id==='elder'){
     if(S.stage==='start') return say('کدخدا بهرام','فانوس‌دار؟ فکر می‌کردم نسلتان تمام شده. سه شب است گله‌ها تکه‌پاره می‌شوند. سگ‌هایی از مه، از سمت جنگل.',[
       {t:'چهار تایشان را می‌کشم.',f:()=>{ closeModal(); S.hounds=0; setStage('hounds'); }},
@@ -141,7 +148,7 @@ function storyRaidWon(kind){
   if(kind==='siege'){ setStage('end'); S.xp+=500; levelCheck();
     say(S.ending==='peace'?'پایان: فانوسِ شهر':'پایان: دیوارِ تنها',
       (S.ending==='peace'?'وقتی سردار افتاد، مه از مرداب برخاست و بازماندگان لشکر را در خود گم کرد. مادرت هنوز نگهبان است، این بار با رضایت.':'سردار افتاد، اما مهی نیامد که کمک کند. هر شب باید خودتان نگهبانی بدهید.')+' '+
-      (S.plan==='people'?'اهالی نیزارده فهمیدند می‌توانند از خود دفاع کنند.':'اهالی تو را «دیوار نیزارده» می‌نامند.')+(S.grain==='mercy'?' پسرک گندم‌دزد پرچم روستا را بالا برد.':''),[{t:'در دنیا بگرد.',f:closeModal}]); }
+      (S.plan==='people'?'اهالی نیزارده فهمیدند می‌توانند از خود دفاع کنند.':'اهالی تو را «دیوار نیزارده» می‌نامند.')+(S.grain==='mercy'?' پسرک گندم‌دزد پرچم روستا را بالا برد.':''),[{t:'او را به مردم تحویل می‌دهم.',f:()=>{ closeModal(); bahramGone('handed'); S.coins+=50; toast('بهرام به مردم تحویل داده شد (+۵۰ سکه)'); }},{t:'او را می‌کشم.',f:()=>{ closeModal(); bahramGone('killed'); S.xp+=150; toast('بهرام کشته شد (+۱۵۰ تجربه)'); }},{t:'با او پیمان می‌بندم تا ثروتش بماند.',f:()=>{ closeModal(); bahramGone('pact'); S.coins+=120; toast('پیمان بسته شد (+۱۲۰ سکه)'); }}]); }
 }
 /* قفل بخش‌ها: هر بخش تا رسیدن داستان به مرحله‌ی مشخص در مه غلیظ می‌ماند (نقشه و ورود) */
 const STAGE_ORDER=['start','hounds','houndsDone','herbs','stones','boss','rebuild','recruit','raid','wolf','scout','warn','siege','end','ch3_seal','ch3_bridge','ch3_camp','end2'];

@@ -162,7 +162,7 @@ function particle(x,y,z,vx,vy,vz,color,life){ const m=new THREE.Mesh(particle.g|
 
 function interaction(){
   const x=hero.position.x,z=hero.position.z;
-  for(const n of npcs) if(dist(x,z,n.x,n.z)<3.6) return {label:'گفت‌وگو با '+n.name,f:()=>talk(n.id)};
+  for(const n of npcs) if(!n.gone&&dist(x,z,n.x,n.z)<3.6) return {label:'گفت‌وگو با '+n.name,f:()=>talk(n.id)};
   for(const h of W.herbs) if(h.g.visible&&dist(x,z,h.x,h.z)<2.6) return {label:'چیدن مه‌گل',f:()=>{ h.g.visible=false; h.t=120; S.herbs++; beep(760,.15); toast('مه‌گل: '+S.herbs); save(); }};
   for(const s of W.stones) if(dist(x,z,s.x,s.z)<3.4) return {label:'خواندن سنگ‌نوشته',f:()=>readStone(s.i)};
   if(dist(x,z,V.board.x,V.board.z)<3.6) return {label:'دیوان روستا (ساخت و ارتقا)',f:V.menu};
