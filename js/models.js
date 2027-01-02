@@ -32,7 +32,7 @@ MODELS.clonePlace=function(name,parent,x,y,z,ry,sc){ const s=this.src[name]; if(
 MODELS.attachNode=function(name,node){ const s=this.src[name]; if(!s||!node) return false; const c=s.clone(true), ms=[];
   c.traverse(o=>{ if(o.isMesh) ms.push(o); }); node.updateMatrixWorld(true); for(const m of ms) node.attach(m); return ms.length>0; };
 /* ضریب بزرگ‌نمایی هر مدل نسبت به اندازه‌ی خام (مدل‌ها حدود ۲ واحد بلندی دارند) */
-const SCALE={'worker-base':1.3,'worker-wood':1.3,'worker-stone':1.3,armand:1.3,bahram:1.3,nari:1.3,rostam:1.3,siavash:1.3,golnar:1.3,mahtab:1.3,yavar:1.3,
+const SCALE={'ember-wolf':1.8,'soldier-base':1.3,'weapon-shield':1,'weapon-bow':1,'worker-base':1.3,'worker-wood':1.3,'worker-stone':1.3,armand:1.3,bahram:1.3,nari:1.3,rostam:1.3,siavash:1.3,golnar:1.3,mahtab:1.3,yavar:1.3,
   'ash-archer':1.3,'ash-soldier':1.3,'ash-captain':1.7,'ash-warlord':1.9,'ash-king':1.6,drowned:1.4,mourner:1.3,mahbanu:1.3,
   ogre:1.9,golem:1.6,hound:1.7,'wild-wolf':2,'wild-wolf-alpha':2,'wild-wolf-young':2.2,zaghal:1.8,'marsh-spirit':1.2,'house-bahram':1,'house-narin':1,'house-rostam':1,'house-siavash':1,'house-golnar':1,'house-mahtab':1,'house-yavar':1,'keep-level1':1,'keep-level2':1,warehouse:1,'weapon-spear':1,'weapon-axe':1,'weapon-sword':1,'weapon-shortsword':1,'armor-tier1':1,'armor-tier2':1,'armor-tier3':1};
 /* موجودات بازی به مدل GLB */

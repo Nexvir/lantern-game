@@ -17,10 +17,12 @@ function soldierModel(type,rank){
   const g=MODELS.make('soldier-base'), u=g.userData; u.glb=true;
   if(rank>=1) MODELS.attachNode('armor-tier'+Math.min(3,rank),MODELS.bone(g,'Chest')||g);
   const hand=MODELS.bone(g,'Grip.R')||u.arms[0], hips=MODELS.bone(g,'Hips')||g;
-  if(type==='spear'){ MODELS.attachNode(rank<=1?'weapon-spear':rank===2?'weapon-axe':'weapon-sword',hand); }
+  const handL=MODELS.bone(g,'Hand.L')||u.arms[1];
+  if(type==='spear'){ MODELS.attachNode(rank<=1?'weapon-spear':rank===2?'weapon-axe':'weapon-sword',hand); if(MODELS.src['weapon-shield']) MODELS.clonePlace('weapon-shield',handL,0,0,0,Math.PI/2,1); }
+  else if(MODELS.src['weapon-bow']){ MODELS.clonePlace('weapon-bow',handL,0,0,0,0,1); if(rank>=3) MODELS.attachNode('weapon-shortsword',hips); }
   else { const b=mesh(new THREE.TorusGeometry(.6,.04,5,14,Math.PI),mat(0x6a4a30,{tex:'wood'}),0,-.7,.25,u.arms[1]); b.rotation.set(0,Math.PI/2,-Math.PI/2);
     if(rank>=3) MODELS.attachNode('weapon-shortsword',hips); }
-  if(type==='spear'&&rank===0) mesh(box(.1,.9,.7),mat(0x6a2a22,{tex:'wood'}),-.12,-.6,.2,u.arms[1]);
+  if(type==='spear'&&rank===0&&!MODELS.src['weapon-shield']) mesh(box(.1,.9,.7),mat(0x6a2a22,{tex:'wood'}),-.12,-.6,.2,u.arms[1]);
   return g;
 }
 function soldierModelProc(type,rank){
