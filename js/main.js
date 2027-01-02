@@ -85,6 +85,14 @@ function openJournal(){
      {t:'گرافیک: '+(S.low?'سبک':'کامل')+' (تغییر)',f:()=>{ S.low=!S.low; applyQuality(); save(); openJournal(); }},
      {t:'بازی را از نو شروع کن',f:()=>dialog('مطمئنی؟','ذخیره پاک می‌شود.',[{t:'بله، پاک کن',f:()=>{ try{localStorage.removeItem(KEY);localStorage.removeItem('lantern-save-v1');}catch(e){} started=false; location.reload(); }},{t:'نه',f:closeModal}])}]);
   $('box').querySelector('p').style.whiteSpace='pre-line';
+  /* لغو مأموریت‌های فرعی از دفترچه؛ مأموریت‌های منوی N از قبل همین کار را در v3 داشتند */
+  const cancelBtn=(label,fn)=>{ const b=document.createElement('button'); b.textContent='لغو مأموریت: '+label; b.className='ghost';
+    b.onclick=()=>dialog('لغو مأموریت','«'+label+'» لغو شود؟\nپاداشی نمی‌گیری و می‌توانی بعداً دوباره شروعش کنی.',[{t:'بله، لغو کن',cls:'ghost',f:()=>{ fn(); save(); SFX.play('ui'); toast('مأموریت لغو شد: '+label); openJournal(); }},{t:'نه',f:openJournal}]);
+    $('box').querySelector('.choices').appendChild(b); };
+  if(S.contract===1) cancelBtn('قرارداد سنگ‌بان رستم',()=>{ S.contract=0; });
+  if(S.bowQuest===1) cancelBtn('مأموریت کمان گلنار',()=>{ S.bowQuest=0; S.bowHounds=0; });
+  if(S.child===1) cancelBtn('نجات نیکی',()=>{ S.child=0; });
+  if(S.qOn&&MISSIONS[S.q]) cancelBtn('مأموریت «'+MISSIONS[S.q][0]+'»',()=>{ for(const e of V3.list.slice()){ const i=enemies.indexOf(e); if(i>=0) enemies.splice(i,1); if(e.m.parent) e.m.parent.remove(e.m); } V3.list=[]; S.qOn=false; });
 }
 function applyQuality(){ renderer.setPixelRatio(S.low?1:Math.min(devicePixelRatio,1.5)); sun.castShadow=!S.low; resize(); }
 
@@ -234,7 +242,7 @@ function act(a){
   if(a==='howl') A.howl();
   if(a==='use'){ const i=interaction(); if(i) i.f(); }
 }
-function particle(x,y,z,vx,vy,vz,color,life){ const m=new THREE.Mesh(particle.g||(particle.g=new THREE.OctahedronGeometry(.22)),new THREE.MeshBasicMaterial({color})); m.position.set(x,y,z); (ASH.in&&ASH.scene?ASH.scene:scene).add(m); fx.push({m,vx,vy,vz,life}); }
+function particle(x,y,z,vx,vy,vz,color,life){ const cache=particle.m||(particle.m={}); if(!cache[color]) cache[color]=new THREE.MeshBasicMaterial({color}); const m=new THREE.Mesh(particle.g||(particle.g=new THREE.OctahedronGeometry(.22)),cache[color]); m.position.set(x,y,z); (ASH.in&&ASH.scene?ASH.scene:scene).add(m); fx.push({m,vx,vy,vz,life}); }
 
 function interaction(){
   const x=hero.position.x,z=hero.position.z;
@@ -373,14 +381,15 @@ function updateSky(dt){
     if(STAGE_ORDER.indexOf(S.stage)>=STAGE_ORDER.indexOf('rebuild')&&S.day-(S.wolfDay||0)>=WOLF_EVERY[S.diff||2]){ S.wolfDay=S.day; S.wolfDue=true; } }
   if(dt&&S.time>.55&&!V.raid){ if(S.wolfDue){ S.wolfDue=false; V.startRaid('wolves'); } else if(S.raidDue){ S.raidDue=false; V.startRaid(S.nightly&&!S.ashDone?'nightly':['monsters','army'][Math.floor(S.day/3)%2]); } }
   const s=Math.sin(S.time*Math.PI*2),day=smooth(-.2,.35,s),dusk=Math.max(0,1-Math.abs(s)*3.2);
-  const top=C3(0x070d1c).lerp(C3(0x4478b8),day), hor=C3(0x18233a).lerp(C3(0xbfd0d8),day).lerp(C3(0xe08850),dusk*.75);
+  const T=updateSky.T||(updateSky.T={top:new THREE.Color(),hor:new THREE.Color(),fog:new THREE.Color(),tmp:new THREE.Color(),dir:new THREE.Vector3()});
+  const top=T.top.setHex(0x070d1c).lerp(T.tmp.setHex(0x4478b8),day), hor=T.hor.setHex(0x18233a).lerp(T.tmp.setHex(0xbfd0d8),day).lerp(T.tmp.setHex(0xe08850),dusk*.75);
   const inMarsh=smooth(110,50,dist(hero.position.x,hero.position.z,PLACES.marsh.x,PLACES.marsh.z))*(S.ending?0:1);
-  const fog=C3(0x5d7260); hor.lerp(fog,inMarsh*.7*(.3+day*.7)); top.lerp(fog,inMarsh*.5);
+  const fog=T.fog.setHex(0x5d7260); hor.lerp(fog,inMarsh*.7*(.3+day*.7)); top.lerp(fog,inMarsh*.5);
   GFX.u.top.value.copy(top); GFX.u.hor.value.copy(hor);
   scene.fog.color.copy(hor); scene.fog.near=60-inMarsh*40; scene.fog.far=300-inMarsh*200;
-  const az=S.time*6.283, dir=new THREE.Vector3(Math.cos(az)*.7,Math.max(.22,s),.45).normalize();
-  GFX.u.sunDir.value.copy(dir); GFX.u.sunCol.value.copy(C3(s>-.05?0xfff0c0:0x8899cc)); 
-  sun.color.copy(C3(0x7f9ad0).lerp(C3(0xfff1d8),day).lerp(C3(0xffa860),dusk*.6)); sun.intensity=.5+day*1.9; hemi.intensity=.35+day*.3;
+  const az=S.time*6.283, dir=T.dir.set(Math.cos(az)*.7,Math.max(.22,s),.45).normalize();
+  GFX.u.sunDir.value.copy(dir); GFX.u.sunCol.value.copy(T.tmp.setHex(s>-.05?0xfff0c0:0x8899cc)); 
+  sun.color.copy(T.tmp.setHex(0x7f9ad0).lerp(T.fog.setHex(0xfff1d8),day).lerp(T.fog.setHex(0xffa860),dusk*.6)); sun.intensity=.5+day*1.9; hemi.intensity=.35+day*.3;
   GFX.setEnv(.18+day*.5);
   const p=hero.position; sun.position.set(p.x+dir.x*90,p.y+dir.y*90,p.z+dir.z*90); sun.target.position.copy(p);
   GFX.sky.position.copy(p); GFX.stars.position.copy(p); GFX.stars.material.opacity=1-day;
@@ -435,16 +444,16 @@ function loop(ts){
     if(!paused){
       /* توقف کوتاه هنگام برخورد، وزن ضربه را بیشتر می‌کند */
       let wdt=dt; if(hitstop>0){ hitstop-=dt; wdt=dt*.12; }
-      clock+=wdt; MODELS.update(wdt); updatePlayer(wdt);
+      clock+=wdt; MODELS.activeScene=(ASH.in&&ASH.scene?ASH.scene:scene); MODELS.update(wdt); updatePlayer(wdt);
       if(ASH.in){ night=true; ASH.update(wdt); }
       else { night=updateSky(wdt); updateEnemies(wdt,night);
         for(const h of W.herbs.concat(W.nodes)) if(!h.g.visible&&(h.t-=wdt)<=0) h.g.visible=true;
         A.update(wdt); V3.update(wdt); V.update(wdt); storyTick();
         W.water.position.y=Math.sin(clock*.8)*.06; W.uTime.value=clock; W.waterNormal.offset.set(clock*.02,clock*.013); }
-      for(let i=fx.length-1;i>=0;i--){ const f=fx[i]; f.life-=wdt; f.m.position.x+=f.vx*wdt; f.m.position.y+=f.vy*wdt; f.m.position.z+=f.vz*wdt; if(f.life<=0){ (f.m.parent||scene).remove(f.m); f.m.material.dispose(); fx.splice(i,1); } }
+      for(let i=fx.length-1;i>=0;i--){ const f=fx[i]; f.life-=wdt; f.m.position.x+=f.vx*wdt; f.m.position.y+=f.vy*wdt; f.m.position.z+=f.vz*wdt; if(f.life<=0){ (f.m.parent||scene).remove(f.m); fx.splice(i,1); /* متریال ذرات مشترک است و dispose نمی‌شود */ } }
       updateArrows(wdt);
       if(clock-SFX.lastAmbient>.25){ SFX.lastAmbient=clock; SFX.setAmbient(ASH.in?{night:true,raid:ASH.aggroNear(60),boss:ASH.kingAggro(),lantern:!P.dead}:{night,raid:!!(V.raid||S.qOn),boss:!!boss,lantern:!P.dead}); }
-    } else { if(!ASH.in) night=updateSky(0); MODELS.update(dt*.3); SFX.setAmbient(ASH.in?{night:true,raid:false,boss:false,lantern:!P.dead}:{night,raid:false,boss:false,lantern:!P.dead}); }
+    } else { if(!ASH.in) night=updateSky(0); MODELS.activeScene=(ASH.in&&ASH.scene?ASH.scene:scene); MODELS.update(dt*.3); SFX.setAmbient(ASH.in?{night:true,raid:false,boss:false,lantern:!P.dead}:{night,raid:false,boss:false,lantern:!P.dead}); }
     shake=Math.max(0,shake-dt*1.8);
     updateHud(night);
     const p=hero.position, cp=Math.cos(cam.pitch), cd=ASH.in?cam.d:clearDistance(p,cp);
@@ -503,8 +512,8 @@ function begin(data){
 }
 
 (function init(){
-  if(!window.THREE){ $('err').textContent='کتابخانه three.js بارگیری نشد. اینترنت را بررسی کن و صفحه را دوباره باز کن.'; return; }
-  try{ renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:true}); }catch(e){ $('err').textContent='مرورگر از WebGL پشتیبانی نمی‌کند.'; return; }
+  if(!window.THREE){ $('err').textContent='کتابخانه three.js بارگیری نشد (js/lib/three.min.js). همه پوشه بازی را نگه دار و صفحه را دوباره باز کن.'; return; }
+  try{ renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:true,powerPreference:'high-performance'}); }catch(e){ $('err').textContent='مرورگر از WebGL پشتیبانی نمی‌کند.'; return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
   renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.9;
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;

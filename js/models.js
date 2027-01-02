@@ -41,6 +41,7 @@ MODELS.anim=function(g){
 MODELS.update=function(dt){
   for(const a of this.actors){
     if(!a.g.parent) continue;
+    if(this.activeScene){ let r=a.g; while(r.parent) r=r.parent; if(r!==this.activeScene) continue; } /* بازیگر صحنه دیگر انیمیشن نمی‌گیرد */
     const want=a.g.userData.moving&&a.act.Walk?'Walk':(a.act.Idle?'Idle':null);
     if(want&&want!==a.cur){
       const from=a.cur?a.act[a.cur]:null, to=a.act[want];

@@ -44,7 +44,7 @@ function ashPrepare(gltfScene){
     const d=o.userData.inst, T=ashB64f32(d.t), Q=ashB64f32(d.q), S=ashB64f32(d.s);
     const im=new THREE.InstancedMesh(o.geometry,o.material,d.c);
     im.position.copy(o.position); im.rotation.copy(o.rotation); im.scale.copy(o.scale);
-    im.castShadow=o.castShadow; im.receiveShadow=true; im.frustumCulled=false;
+    im.castShadow=o.castShadow&&d.c<=600; /* instancedهای خیلی پرجمعیت سایه نمی‌اندازند (فریم‌ریت) */ im.receiveShadow=true; im.frustumCulled=false;
     for(let i=0;i<d.c;i++){
       p.fromArray(T,i*3); q.fromArray(Q,i*4); s.fromArray(S,i*3);
       m4.compose(p,q,s); im.setMatrixAt(i,m4);

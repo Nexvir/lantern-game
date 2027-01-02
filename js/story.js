@@ -128,6 +128,7 @@ function talk(id){
   if(id==='smith'){
     const cost=80+S.blade*70,cap=5+S.village.forge*2,opts=[];
     if(S.contract===0) opts.push({t:'قرارداد شکار داری؟',f:()=>say('رستم','در معدن جنوبی چیزی از سنگ بیدار شده. ۲۰۰ سکه. تیغت را اول تیز کن.',[{t:'قبول.',f:()=>{ S.contract=S.golemDead?2:1; save(); closeModal(); }},bye])});
+    if(S.contract===1) opts.push({t:'لغو قرارداد سنگ‌بان',cls:'ghost',f:()=>{ S.contract=0; save(); toast('قرارداد سنگ‌بان لغو شد'); talk('smith'); }});
     if(S.contract===2) opts.push({t:'سنگ‌بان مرد. مزدم؟',f:()=>{ S.contract=3; S.coins+=200; S.stone+=15; toast('+۲۰۰ سکه و ۱۵ سنگ'); save(); talk('smith'); }});
     if(!S.bow) opts.push({t:'ساختن کمان (۸ هیزم + ۵ سنگ)',dis:S.wood<8||S.stone<5,f:()=>{ S.wood-=8; S.stone-=5; closeModal(); toast('رستم کمانت را ساخت'); giveBow(15); }});
     else opts.push({t:'خرید ۱۵ تیر — ۲۵ سکه',dis:S.coins<25,f:()=>{ S.coins-=25; S.arrows+=15; SFX.play('pickup'); toast('۱۵ تیر گرفتی؛ تیرها: '+S.arrows); save(); talk('smith'); }});
@@ -146,7 +147,7 @@ function talk(id){
     }
     if(S.bowQuest===1){
       if((S.bowHounds||0)>=3) return say('گلنار','سه سگ مه افتادند. چشم داری، فانوس‌دار. کمانم مال توست؛ تیرها را هدر نده. کلید C شلیک است و دکمه کمان روی موبایل.',[{t:'کمان را بگیر (۲۵ تیر)',f:()=>{ closeModal(); S.bowQuest=2; giveBow(25); }}]);
-      return say('گلنار','هنوز سه سگ مه کامل نشده‌اند: '+(S.bowHounds||0)+'/۳. جنگل خاموش، شمال دهکده. سگ‌های مه تندند؛ با جاخالی (Space) دورشان شو.',[bye]);
+      return say('گلنار','هنوز سه سگ مه کامل نشده‌اند: '+(S.bowHounds||0)+'/۳. جنگل خاموش، شمال دهکده. سگ‌های مه تندند؛ با جاخالی (Space) دورشان شو.',[{t:'مأموریت کمان را لغو می‌کنم',cls:'ghost',f:()=>{ S.bowQuest=0; S.bowHounds=0; closeModal(); toast('مأموریت کمان گلنار لغو شد'); save(); }},bye]);
     }
     if(S.wolf.tamed) return say('گلنار','زغال تو را انتخاب کرده. H: بمان یا بیا. Z: زوزه.',S.bow?[buyArrows,bye]:[bye]);
     if(!S.bow&&S.bowQuest!==2) return bowOffer();
