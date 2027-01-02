@@ -1,26 +1,52 @@
 'use strict';
 /* مدل‌های GLB: بارگذاری، ساخت نمونه، اتصال به مفاصل بازی (نام گره‌ها از pipeline) */
-const MODELS={ready:false,src:{},
-  load(){
-    const L=new THREE.GLTFLoader();
-    return Promise.all(Object.keys(MODEL_DATA).map(name=>new Promise(res=>{
+const MODELS={ready:false,src:{},actors:[],
+  load(onProgress){
+    const L=new THREE.GLTFLoader(), names=Object.keys(MODEL_DATA); let done=0;
+    return Promise.all(names.map(name=>new Promise(res=>{
       const s=atob(MODEL_DATA[name]), b=new Uint8Array(s.length); for(let i=0;i<s.length;i++) b[i]=s.charCodeAt(i);
-      L.parse(b.buffer,'',g=>{ this.src[name]=g.scene; res(); },e=>{ console.warn('مدل '+name+' بارگذاری نشد',e); res(); });
+      L.parse(b.buffer,'',g=>{ if(g.animations&&g.animations.length) g.scene.userData.anims=g.animations; this.src[name]=g.scene;
+        if(onProgress) onProgress(++done,names.length); res(); },e=>{ console.warn('مدل '+name+' بارگذاری نشد',e); if(onProgress) onProgress(++done,names.length); res(); });
     }))).then(()=>{ this.ready=true; });
   },
   /* نمونه‌ای از مدل؛ اگر نبود null می‌دهد تا بازی به روش رویه‌ای برگردد */
   make(name,sc){
     const s=this.src[name]; if(!s) return null;
-    const model=s.clone(true); model.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+    const model=s.clone(true); model.animations=(s.userData.anims||[]).slice();
+    model.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
     const g=new THREE.Group(); g.add(model); g.scale.setScalar(sc||SCALE[name]||1);
-    const find=n=>model.getObjectByName(n)||new THREE.Object3D(), u={};
-    if(model.getObjectByName('LegF.L')){ /* جانور چهارپا */
+    const find=n=>MODELS.bone(model,n)||new THREE.Object3D(), u={model};
+    if(MODELS.bone(model,'LegF.L')){ /* جانور چهارپا */
       u.body=find('Body'); u.head=find('Head'); u.tail=find('Tail'); u.legs=['LegF.L','LegF.R','LegR.L','LegR.R'].map(find); u.arms=[];
     } else { /* انسان و هیولای دوپا */
-      u.body=model.getObjectByName('Root')||model.getObjectByName('Fanoosdar')||model;
+      u.body=MODELS.bone(model,'Root')||MODELS.bone(model,'Fanoosdar')||model;
       u.head=find('Head'); u.legs=['Thigh.L','Thigh.R'].map(find); u.arms=['UpperArm.R','UpperArm.L'].map(find);
     }
     g.userData=u; return g;
+  }
+};
+/* نام استخوان‌ها: Three.js نقطه‌ی داخل نام (مثل UpperArm.R) را حذف می‌کند و گره «UpperArmR» می‌شود */
+MODELS.bone=function(root,name){ return root.getObjectByName(name)||root.getObjectByName(name.replace(/\./g,''))||null; };
+/* انیمیشن Idle/Walk داخل GLB: مکسر روی مدل می‌چرخد و استخوان‌هایی که بازی برای حمله/حرکت مستقیم می‌چرخاند،
+   همچنان توسط کد بازی کنترل می‌شوند (مثل بازو و ران)؛ بقیه (سینه، سر، دنبه، فانوس، گوش، دم…) زنده می‌شوند. */
+MODELS.anim=function(g){
+  if(!g||!g.userData||g.userData.anim) return;
+  const m=g.userData.model; if(!m||!m.animations||!m.animations.length) return;
+  const mixer=new THREE.AnimationMixer(m), act={};
+  for(const clip of m.animations) act[clip.name]=mixer.clipAction(clip);
+  const rec={g,mixer,act,cur:null};
+  g.userData.anim=rec; this.actors.push(rec);
+  if(act.Idle){ act.Idle.play(); rec.cur='Idle'; }
+};
+MODELS.update=function(dt){
+  for(const a of this.actors){
+    if(!a.g.parent) continue;
+    const want=a.g.userData.moving&&a.act.Walk?'Walk':(a.act.Idle?'Idle':null);
+    if(want&&want!==a.cur){
+      const from=a.cur?a.act[a.cur]:null, to=a.act[want];
+      to.reset().play(); if(from) from.crossFadeTo(to,.22,false); a.cur=want;
+    }
+    a.mixer.update(dt);
   }
 };
 /* قراردادن مدل ساختمان یا سلاح؛ مستقل از نمونه‌ی ساخته‌شده‌ی سربازان */

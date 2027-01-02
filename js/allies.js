@@ -12,10 +12,11 @@ function soldierName(type){
 }
 /* سرباز با مدل GLB: بدن از worker-base، زره‌ی درجه، سلاح به دست (Grip.R) یا کمر */
 function soldierModel(type,rank){
-  if(!MODELS.src['worker-base']) return soldierModelProc(type,rank);
-  const g=MODELS.make('worker-base'), u=g.userData; u.glb=true;
-  if(rank>=1) MODELS.attachNode('armor-tier'+Math.min(3,rank),g.getObjectByName('Chest')||g);
-  const hand=g.getObjectByName('Grip.R')||u.arms[0], hips=g.getObjectByName('Hips')||g;
+  /* سرباز بدنِ خودش را دارد (soldier-base)؛ تا آماده شدنش، مدل رویه‌ای زره‌پوش به جای بدن کارگر */
+  if(!MODELS.src['soldier-base']) return soldierModelProc(type,rank);
+  const g=MODELS.make('soldier-base'), u=g.userData; u.glb=true;
+  if(rank>=1) MODELS.attachNode('armor-tier'+Math.min(3,rank),MODELS.bone(g,'Chest')||g);
+  const hand=MODELS.bone(g,'Grip.R')||u.arms[0], hips=MODELS.bone(g,'Hips')||g;
   if(type==='spear'){ MODELS.attachNode(rank<=1?'weapon-spear':rank===2?'weapon-axe':'weapon-sword',hand); }
   else { const b=mesh(new THREE.TorusGeometry(.6,.04,5,14,Math.PI),mat(0x6a4a30,{tex:'wood'}),0,-.7,.25,u.arms[1]); b.rotation.set(0,Math.PI/2,-Math.PI/2);
     if(rank>=3) MODELS.attachNode('weapon-shortsword',hips); }
@@ -53,12 +54,14 @@ A.cap=()=>S.village.barracks*3+S.village.houses;
 A.barracksMenu=function(){
   if(!S.village.barracks) return dialog('فرمانده سیاوش','بدون سربازخانه نمی‌توانم کسی را آموزش بدهم. از دیوان روستا (B) بسازش.',[{t:'باشد.',f:closeModal}]);
   const counts=S.army.reduce((a,d)=>(a[d.type]++,a),{spear:0,bow:0}), full=S.army.length>=A.cap();
-  const hire=(type,cost)=>({t:'استخدام '+(type==='spear'?'نیزه‌دار (سخت‌جان)':'کماندار (از دور)')+' — '+cost+' سکه و ۲ هیزم',dis:full||S.coins<cost||S.wood<2,f:()=>{ S.coins-=cost; S.wood-=2; S.army.push({type,rank:0}); A.sync(); beep(500,.2,'square'); save(); A.barracksMenu(); }});
+  const hire=(type,cost)=>({t:'استخدام '+(type==='spear'?'نیزه‌دار (سخت‌جان)':'کماندار (از دور)')+'\n'+cost+' سکه · ۲ هیزم',dis:full||S.coins<cost||S.wood<2,f:()=>{ S.coins-=cost; S.wood-=2; S.army.push({type,rank:0}); A.sync(); SFX.play('ui'); save(); A.barracksMenu(); }});
   const low=S.army.filter(d=>d.rank<S.village.barracks).sort((a,b)=>a.rank-b.rank)[0], c=low?40+low.rank*40:0;
-  dialog('فرمانده سیاوش','سربازان: '+S.army.length+'/'+A.cap()+' (نیزه‌دار '+counts.spear+'، کماندار '+counts.bow+')\nدرجه‌ها: '+(S.army.map(d=>['تازه‌کار','آموزش‌دیده','کهنه‌کار','نگهبان زبده'][d.rank]).join('، ')||'—')+'\nG: همراهی یا نگهبانی',[
+  dialog('فرمانده سیاوش','سربازان: '+S.army.length+'/'+A.cap()+' · نیزه‌دار '+counts.spear+' · کماندار '+counts.bow+'\nبرای همراهی یا نگهبانی کلید G',[
+    {sec:'استخدام'},
     hire('spear',50),hire('bow',60),
-    {t:low?'آموزش یک '+(low.type==='spear'?'نیزه‌دار':'کماندار')+' به درجه '+(low.rank+1)+' — '+c+' سکه':'همه تا سقف سربازخانه آموزش دیده‌اند',dis:!low||S.coins<c,f:()=>{ S.coins-=c; low.rank++; A.sync(); beep(700,.3,'square'); save(); A.barracksMenu(); }},
-    {t:'بستن',f:closeModal}]);
+    {sec:'آموزش'},
+    {t:low?'آموزش یک '+(low.type==='spear'?'نیزه‌دار':'کماندار')+' به درجه '+(low.rank+1)+'\n'+c+' سکه':'همه تا سقف سربازخانه آموزش دیده‌اند',dis:!low||S.coins<c,f:()=>{ S.coins-=c; low.rank++; A.sync(); SFX.play('build'); save(); A.barracksMenu(); }},
+    {t:'بستن',cls:'ghost',f:closeModal}]);
 };
 function walkTo(o,tx,tz,sp,dt,rad){ if(Math.hypot(tx-o.x,tz-o.z)<.3) return false;
   const i=Math.round(o.x/NAV.c),j=Math.round(o.z/NAV.c),stuck=NAV.blocked(i,j); let wx,wz;
@@ -98,15 +101,16 @@ A.update=function(dt){
     if(!inCombat) w.hp=Math.min(w.max(),w.hp+10*dt);
   }
   w.lunge=Math.max(0,(w.lunge||0)-dt); if(moving) w.walk+=dt*12;
+  w.m.userData.moving=moving;
   u.legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(w.walk+(i%3?3.14:0))*.7:0); u.body.position.z=w.lunge*3;
   w.m.position.set(w.x,W.height(w.x,w.z),w.z);
 };
 A.makeWolf=function(){
-  const m=MODELS.make('zaghal')||A.procWolf(), u=m.userData;
+  const m=MODELS.make('zaghal')||A.procWolf(), u=m.userData; MODELS.anim(m);
   const d=PLACES.den, x=S.wolf.tamed?hero.position.x+3:d.x, z=S.wolf.tamed?hero.position.z+2:d.z;
   m.position.set(x,W.height(x,z),z); scene.add(m);
   A.wolf={m,x,z,cd:0,walk:0,down:0,stay:false,isAlly:true,max:()=>220+S.lvl*30,hp:220+S.lvl*30,hurt(n){ this.hp-=n; if(this.hp<=0&&this.down<=0){ this.down=18; toast('زغال زخمی شد؛ کمی بعد برمی‌خیزد'); } }};
 };
 A.procWolf=function(){ const m=beast(0x2c2a2e,0xffa030); m.scale.setScalar(1.45); mesh(box(.95,.8,.55),mat(0x9a5a28,{tex:'fur'}),0,1.15,.6,m.userData.body); return m; };
-A.howl=function(){ const w=A.wolf; if(!S.wolf.tamed||!w||w.down>0) return; if(A.howlCd>0){ toast('زوزه هنوز آماده نیست'); return; } A.howlCd=18; beep(300,1.2,'sawtooth',.12); toast('زوزه زغال!');
+A.howl=function(){ const w=A.wolf; if(!S.wolf.tamed||!w||w.down>0) return; if(A.howlCd>0){ toast('زوزه هنوز آماده نیست'); return; } A.howlCd=18; SFX.play('howl'); toast('زوزه زغال!');
   for(const e of enemies.slice()) if(e.hp>0&&dist(e.x,e.z,w.x,w.z)<13) hurtEnemy(e,25,e.k.elite?0:2.5,'ally'); };

@@ -27,7 +27,11 @@ const STAGES={
   ch3_seal:'دروازه‌ی غروب را در معدن جنوبی ببند (مأموریت «دروازه‌ی غروب»، کلید N).',
   ch3_bridge:'پل خاکستر را در ویرانه‌های غرب پس بگیر (کلید N).',
   ch3_camp:'به اردوگاه دومِ خاکستر (شمال‌غرب) حمله کن و فرماندهانش را بگیر (کلید N).',
-  end2:'فصل سوم تمام شد. راه غروب بسته است، اما لشکرهای دیگر هنوز در راهند.'
+  end2:'فصل سوم تمام شد. راه غروب بسته است، اما لشکرهای دیگر هنوز در راهند.',
+  nightly:'شب‌ها لشکر خاکستر حمله می‌کند. تا منبع آن نابود نشود، حمله‌ها ادامه دارد. از کارگرها خبر بگیر.',
+  portal:'پرتالی بالای قله‌ی برفی (شمال‌غرب) پیدا شده. از آن رد شو.',
+  ash_land:'وارد سرزمین خاکستر شده‌ای. پادشاه خاکستر را پیدا کن.',
+  ash_done:'پادشاه خاکستر نابود شد. حمله‌های شبانه پایان یافت.'
 };
 const STONE_TEXT=[
   '«سال قحطی، مه‌بانو دختر آسیابان آب را از گندم‌ها دور نگه داشت. هیچ‌کس تشکر نکرد.»',
@@ -66,12 +70,25 @@ function questText(){
   if(V.raid) t+='<br>⚔ مهاجم: '+V.raid.list.filter(e=>e.hp>0).length+' · استقامت روستا '+Math.ceil(V.integrity)+'/'+V.maxIntegrity();
   return t;
 }
-function setStage(s){ S.stage=s; toast('مأموریت تازه: '+STAGES[s]); beep(520,.25,'triangle'); save(); }
+function setStage(s){ S.stage=s; toast('مأموریت تازه: '+STAGES[s]); SFX.play('zone'); save(); }
 const bye={t:'بدرود.',f:()=>closeModal()};
 const say=(who,text,opts)=>dialog(who,text,opts||[bye]);
 
+/* گلنار به لشکر می‌پیوندد: کماندار درجه ۲ با نام خودش، و دیگر در روستا قابل گفت‌وگو نیست */
+function golnarJoin(){
+  S.golnar=true; S.army.push({name:'گلنار',type:'bow',rank:2});
+  const e=npcs.find(n=>n.id==='hunter'); if(e){ e.gone=true; if(e.m) e.m.visible=false; }
+  A.sync(); SFX.play('lamp'); toast('گلنار به لشکر پیوست (کماندار درجه ۲)'); save();
+}
+/* بهرام بعد از نبرد نهایی گریخت؛ گلنار او را در اردوگاه گرفت. سیاوش خبر راه غروب را می‌دهد */
+function bahramGone(how){
+  S.bahram=how; const e=npcs.find(n=>n.id==='elder'); if(e){ e.gone=true; if(e.m) e.m.visible=false; } save();
+}
 function talk(id){
-  if(id==='captain') return A.barracksMenu();
+  if(id==='captain'){
+    if(S.stage==='end'&&S.q>=10) return say('فرمانده سیاوش','راه غروب باز شده است. بهرام گریخته و پیدا نیست. آماده‌ای برای زیر کوه؟',[{t:'آماده‌ام.',f:()=>{ closeModal(); setStage('ch3_seal'); }},{t:'هنوز نه.',f:closeModal}]);
+    return A.barracksMenu();
+  }
   if(id==='elder'){
     if(S.stage==='start') return say('کدخدا بهرام','فانوس‌دار؟ فکر می‌کردم نسلتان تمام شده. سه شب است گله‌ها تکه‌پاره می‌شوند. سگ‌هایی از مه، از سمت جنگل.',[
       {t:'چهار تایشان را می‌کشم.',f:()=>{ closeModal(); S.hounds=0; setStage('hounds'); }},
@@ -102,10 +119,12 @@ function talk(id){
     const cost=80+S.blade*70,cap=5+S.village.forge*2,opts=[];
     if(S.contract===0) opts.push({t:'قرارداد شکار داری؟',f:()=>say('رستم','در معدن جنوبی چیزی از سنگ بیدار شده. ۲۰۰ سکه. تیغت را اول تیز کن.',[{t:'قبول.',f:()=>{ S.contract=S.golemDead?2:1; save(); closeModal(); }},bye])});
     if(S.contract===2) opts.push({t:'سنگ‌بان مرد. مزدم؟',f:()=>{ S.contract=3; S.coins+=200; S.stone+=15; toast('+۲۰۰ سکه و ۱۵ سنگ'); save(); talk('smith'); }});
-    opts.push({t:'تیزکردن داس‌نیزه (+۶ آسیب) — '+cost+' سکه',dis:S.coins<cost||S.blade>=cap,f:()=>{ S.coins-=cost; S.blade++; beep(900,.2,'square'); save(); talk('smith'); }},bye);
+    opts.push({t:'تیزکردن داس‌نیزه (+۶ آسیب) — '+cost+' سکه',dis:S.coins<cost||S.blade>=cap,f:()=>{ S.coins-=cost; S.blade++; SFX.play('build'); save(); talk('smith'); }},bye);
     return say('رستم آهنگر','آهن خوب دارم، حوصله کم. سکه‌هایت: '+S.coins+' · تیغ '+S.blade+'/'+cap,opts);
   }
   if(id==='hunter'){
+    if((S.stage==='warn'||S.stage==='siege')&&!S.golnar) { const full=A.cap()<=S.army.length; return say('گلنار','بهرام نمی‌تواند تنها بایستد. من هم می‌آیم. تیرهایم از بالای دیوار تا دروازه می‌رسند. می‌خواهم کمک کنم.'+(full?' (سربازخانه جا ندارد؛ اول جای بیشتری بساز.)':''),[{t:'بیا کنارم بایست.',dis:full,f:()=>{ closeModal(); golnarJoin(); }},{t:'نه، خودم تنها کافی‌ام.',f:closeModal}]); }
+    if(S.golnar) return say('گلنار','کنار دیوار منتظرتم. تیر تو، تیر من.');
     if(S.wolf.tamed) return say('گلنار','زغال تو را انتخاب کرده. H: بمان یا بیا. Z: زوزه.');
     if(S.stage!=='wolf') return say('گلنار','رد پای گرگ بزرگی در شمال‌شرق دیده‌ام. هنوز وقتش نیست سراغش بروی.');
     return say('گلنار','اسمش زغال است. مادرش را سربازان خاکستر کشتند. خودش در تله گیر کرده و سگ‌های مه دورش می‌چرخند. اول سگ‌ها را دور کن، تله را باز کن، بعد سه بار با گوشت نزدیکش شو. گوشت از سگ‌های مه می‌افتد.',[{t:'می‌روم. (۲ تکه گوشت بگیر)',f:()=>{ S.wolf.step=1; S.meat+=2; closeModal(); save(); }}]);
@@ -137,16 +156,17 @@ function finishAct1(){
 }
 function readCamp(){ say('نامه سردار',CAMP_NOTE,[{t:'باید خبر بدهم.',f:closeModal}]); }
 function storyRaidWon(kind){
+  if(kind==='nightly'){ S.nightStreak=(S.nightStreak||0)+1; if(S.nightStreak>=2&&!S.portalReport){ S.portalReport=true; toast('خبری از کارگرها می‌رسد...'); } save(); return; }
   if(kind==='story'&&S.stage==='raid'){ setStage('wolf'); say('فرمانده سیاوش','این‌ها فقط پیشقراول بودند. ما به چشم و دندان بیشتری نیاز داریم. گلنار از یک گرگ حرف می‌زند.'); }
   if(kind==='siege'){ setStage('end'); S.xp+=500; levelCheck();
     say(S.ending==='peace'?'پایان: فانوسِ شهر':'پایان: دیوارِ تنها',
       (S.ending==='peace'?'وقتی سردار افتاد، مه از مرداب برخاست و بازماندگان لشکر را در خود گم کرد. مادرت هنوز نگهبان است، این بار با رضایت.':'سردار افتاد، اما مهی نیامد که کمک کند. هر شب باید خودتان نگهبانی بدهید.')+' '+
-      (S.plan==='people'?'اهالی نیزارده فهمیدند می‌توانند از خود دفاع کنند.':'اهالی تو را «دیوار نیزارده» می‌نامند.')+(S.grain==='mercy'?' پسرک گندم‌دزد پرچم روستا را بالا برد.':''),[{t:'در دنیا بگرد.',f:closeModal}]); }
+      (S.plan==='people'?'اهالی نیزارده فهمیدند می‌توانند از خود دفاع کنند.':'اهالی تو را «دیوار نیزارده» می‌نامند.')+(S.grain==='mercy'?' پسرک گندم‌دزد پرچم روستا را بالا برد.':''),[{t:'او را به مردم تحویل می‌دهم.',f:()=>{ closeModal(); bahramGone('handed'); S.coins+=50; toast('بهرام به مردم تحویل داده شد (+۵۰ سکه)'); }},{t:'او را می‌کشم.',f:()=>{ closeModal(); bahramGone('killed'); S.xp+=150; toast('بهرام کشته شد (+۱۵۰ تجربه)'); }},{t:'با او پیمان می‌بندم تا ثروتش بماند.',f:()=>{ closeModal(); bahramGone('pact'); S.coins+=120; toast('پیمان بسته شد (+۱۲۰ سکه)'); }}]); }
 }
 /* قفل بخش‌ها: هر بخش تا رسیدن داستان به مرحله‌ی مشخص در مه غلیظ می‌ماند (نقشه و ورود) */
-const STAGE_ORDER=['start','hounds','houndsDone','herbs','stones','boss','rebuild','recruit','raid','wolf','scout','warn','siege','end','ch3_seal','ch3_bridge','ch3_camp','end2'];
-const ZONE_UNLOCK={village:'start',forest:'start',ruins:'herbs',marsh:'boss',quarry:'rebuild',den:'raid',camp:'scout'};
-const ZONE_NOTE={ruins:'مه کنار آسیاب کم شد. سنگ‌نوشته‌ها و ردّ نیزارده‌ای‌ها اینجاست.',marsh:'مه مرداب اندکی پس رفت؛ از زیر آب صدایی می‌آید.',quarry:'راه معدن جنوب باز شد. گفته‌اند زیرش دروازه‌ای هست.',den:'ردّ گرگ‌ها به کنام رسید.',camp:'اردوگاه خاکستر در مه پیداست.'};
+const STAGE_ORDER=['start','hounds','houndsDone','herbs','stones','boss','rebuild','recruit','raid','wolf','scout','warn','siege','end','ch3_seal','ch3_bridge','ch3_camp','end2','nightly','portal','ash_land','ash_done'];
+const ZONE_UNLOCK={village:'start',forest:'start',ruins:'herbs',marsh:'boss',quarry:'rebuild',den:'raid',camp:'scout',snow:'portal'};
+const ZONE_NOTE={snow:'مه از قله‌های برفی کنار رفت؛ نوری کبود بالای کوه دیده می‌شود.',ruins:'مه کنار آسیاب کم شد. سنگ‌نوشته‌ها و ردّ نیزارده‌ای‌ها اینجاست.',marsh:'مه مرداب اندکی پس رفت؛ از زیر آب صدایی می‌آید.',quarry:'راه معدن جنوب باز شد. گفته‌اند زیرش دروازه‌ای هست.',den:'ردّ گرگ‌ها به کنام رسید.',camp:'اردوگاه خاکستر در مه پیداست.'};
 function zoneOpen(k){ const need=ZONE_UNLOCK[k]; if(!need) return true; return STAGE_ORDER.indexOf(S.stage)>=STAGE_ORDER.indexOf(need); }
 function zoneClamp(p){
   for(const k in ZONE_UNLOCK){ if(zoneOpen(k)) continue; const z=PLACES[k], lim=z.r+1.5, d=Math.hypot(p.x-z.x,p.z-z.z);
@@ -179,10 +199,37 @@ function zoneMistUpdate(){
 function zoneTick(){
   zoneMistUpdate();
   S.zones=S.zones||{};
-  for(const k in ZONE_UNLOCK){ if(!S.zones[k]&&zoneOpen(k)){ S.zones[k]=1; if(ZONE_NOTE[k]){ toast('بخش تازه: '+PLACES[k].name); toast(ZONE_NOTE[k]); beep(420,.4,'triangle'); } } }
+  for(const k in ZONE_UNLOCK){ if(!S.zones[k]&&zoneOpen(k)){ S.zones[k]=1; if(ZONE_NOTE[k]){ toast('بخش تازه: '+PLACES[k].name); toast(ZONE_NOTE[k]); SFX.play('zone'); } } }
+}
+/* پرتال روی بلندترین نقطه‌ی قله‌ی برفی ساخته می‌شود */
+let PORTAL=null;
+function buildPortal(){
+  if(PORTAL) return;
+  const P0=PLACES.snow; let best={x:P0.x,z:P0.z,h:-1e9};
+  for(let dx=-44;dx<=44;dx+=2) for(let dz=-44;dz<=44;dz+=2){ if(dx*dx+dz*dz>44*44) continue; const x=P0.x+dx,z=P0.z+dz,h=W.height(x,z); if(h>best.h) best={x,z,h}; }
+  const g=new THREE.Group(); g.position.set(best.x,best.h+.2,best.z); scene.add(g);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(3,.35,10,40),new THREE.MeshBasicMaterial({color:0x9fe8ff})); ring.position.y=3.2; g.add(ring);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(2.7,40),new THREE.MeshBasicMaterial({color:0x4fd0ff,transparent:true,opacity:.35,side:THREE.DoubleSide})); disc.position.y=3.2; g.add(disc);
+  PORTAL={x:best.x,z:best.z,g,disc};
+}
+function enterPortal(){
+  dialog('پرتال خاکستر','پرتال می‌درخشد و از آن سرمای خاکستری بیرون می‌آید. آن‌طرف، سرزمین خاکستر است؛ جایی که حمله‌ها از آن‌جا می‌آیند.',[{t:'قدم می‌گذارم.',f:()=>{ closeModal(); enterAshLand(); }},bye]);
+}
+function enterAshLand(){
+  setStage('ash_land');
+  /* جای بارگذاری نقشه‌ی سرزمین خاکستر: وقتی فایلش داده شود، این‌جا صحنه‌اش ساخته می‌شود */
+  say('صدایی از مه','(نقشه‌ی سرزمین خاکستر هنوز به این نسخه وصل نشده است.)');
+}
+/* نابودی پادشاه خاکستر: حمله‌های شبانه متوقف می‌شود */
+function ashKingSlain(){
+  S.ashDone=true; S.nightly=false; S.xp+=1000; S.coins+=500; levelCheck(); setStage('ash_done'); toast('پادشاه خاکستر نابود شد! +۵۰۰ سکه، +۱۰۰۰ تجربه','gold'); save();
 }
 function storyTick(){
   zoneTick();
+  if(S.stage==='end2'){ S.nightly=true; setStage('nightly'); }
+  if(S.stage==='portal'&&!PORTAL) buildPortal();
+  if(PORTAL) PORTAL.disc.material.opacity=.3+.1*Math.sin(clock*3);
+  if(S.portalReport&&!S.portalSeen&&!V.raid&&S.stage==='nightly'){ S.portalSeen=true; setStage('portal'); say('کارگر (بدو بدو آمده)','یک پورتال پیدا کردم! بالای کوه‌های برفی. خاکستری‌ها از همان‌جا می‌آمدند.'); }
   if(S.stage==='rebuild'&&S.village.walls&&S.village.barracks) setStage('recruit');
   if(S.stage==='recruit'&&S.army.length>=3) setStage('raid');
   if(S.stage==='wolf'&&S.wolf.tamed) setStage('scout');

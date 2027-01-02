@@ -15,7 +15,7 @@ function humanoid(o){
 /* آرمان: داس‌نیزه و فانوس کمری */
 function makeHero(){
   const g=MODELS.make('armand')||humanoid({cloth:0x1f4a4d,cape:0x7a2e1d,hood:true}), u=g.userData;
-  const weapon=new THREE.Group(); weapon.position.set(0,-.8,.1); u.arms[0].add(weapon);
+  const weapon=new THREE.Group(); weapon.position.set(0,-.8,.1); weapon.scale.setScalar(.7); u.arms[0].add(weapon); /* کوچک‌تر تا متناسب با قد آرمان شود */
   const shaft=mesh(cyl(.05,.05,2.4,5),mat(0x6a4a30,{tex:'wood'}),0,0,.7,weapon); shaft.rotation.x=Math.PI/2;
   const blade=mesh(box(.06,.55,.22),mat(0xd8dde2,{tex:'metal',metal:.9,rough:.5}),0,-.22,1.9,weapon); blade.rotation.x=-.5;
   const lamp=mesh(box(.24,.32,.24),new THREE.MeshBasicMaterial({color:0xffcf6a}),.55,.95,.1,u.body); if(MODELS.src.armand) lamp.visible=false; /* فانوس خود مدل است */

@@ -34,6 +34,8 @@ function tag(m,name,hp,max,color){
   s.material.map.needsUpdate=true;
 }
 
+function hideTag(m){ if(m&&m.userData.tag) m.userData.tag.visible=false; }
+
 /* ---- هویت ---- */
 const NAMES=['بردیا','کاوه','آرش','سام','نیما','مانی','تورج','بهمن','رامین','سهراب','ماهور','یزدان'];
 const WORKER_NAMES=['حسن','گلی','قاسم','سارا','مراد','زری','اکبر','ننه‌جان'];
@@ -73,11 +75,15 @@ const V3={workers:[],list:[],
     const free=S.village.houses*2+2-S.workers.wood-S.workers.stone;
     const job=(t,key,d)=>({t,dis:d>0?free<=0:S.workers[key]<=0,f:()=>{ S.workers[key]+=d; V3.syncWorkers(); save(); V3.menu(); }});
     const m=MISSIONS[S.q];
-    dialog('مردم و مأموریت‌ها','هیزم‌شکن: '+S.workers.wood+' · سنگ‌کن: '+S.workers.stone+' · بیکار: '+free+' (هر خانه +۲)\nمأموریت‌های تکمیل‌شده: '+S.q+'/'+MISSIONS.length,[
+    const opts=[{sec:'کارگرها · بیکار: '+free+' (هر خانه ۲ نفر)'},
       job('➕ هیزم‌شکن','wood',1),job('➖ هیزم‌شکن','wood',-1),job('➕ سنگ‌کن','stone',1),job('➖ سنگ‌کن','stone',-1),
-      {t:!m?'همه مأموریت‌ها تمام شد':S.qOn?'در حال انجام: '+m[0]:'شروع مأموریت: '+m[0]+' ('+Object.values(m[2]).reduce((a,b)=>a+b)+' دشمن، '+PLACES[m[1]].name+')',dis:!m||S.qOn||!zoneOpen(m[1]),f:()=>{ S.qOn=true; V3.spawnMission(); save(); closeModal(); toast('مأموریت: '+m[0]); }},
-      {t:'بستن',f:closeModal}]);
+      {sec:'مأموریت‌ها · انجام‌شده '+S.q+'/'+MISSIONS.length},
+      {t:!m?'همه مأموریت‌ها تمام شد':S.qOn?'در حال انجام: '+m[0]:'شروع مأموریت: '+m[0]+'\n'+Object.values(m[2]).reduce((a,b)=>a+b)+' دشمن · '+PLACES[m[1]].name,dis:!m||S.qOn||!zoneOpen(m[1]),f:()=>{ S.qOn=true; V3.spawnMission(); save(); closeModal(); toast('مأموریت: '+m[0]); }}];
+    if(S.qOn) opts.push({t:'لغو این مأموریت',cls:'ghost',f:()=>V3.cancelMission()});
+    opts.push({t:'بستن',cls:'ghost',f:closeModal});
+    dialog('مردم و مأموریت‌ها','هیزم‌شکن: '+S.workers.wood+' · سنگ‌کن: '+S.workers.stone,opts);
   },
+  cancelMission(){ for(const e of this.list){ const i=enemies.indexOf(e); if(i>=0) enemies.splice(i,1); scene.remove(e.m); } this.list=[]; S.qOn=false; save(); closeModal(); toast('ماموریت لغو شد (بدون پاداش)'); },
   syncWorkers(){ for(const w of this.workers) scene.remove(w.m); this.workers=[];
     ['wood','stone'].forEach(type=>{ for(let i=0;i<S.workers[type];i++){ const n=this.workers.length,gm=MODELS.make(type==='wood'?'worker-wood':'worker-stone'),m=gm||humanoid({cloth:COLORS[n%6],hair:n%2?0x222222:0x8a3a1a});
       if(!gm) part(m.userData,.6,.14,.6,type==='wood'?0x8a6036:0x777777,0,2.6,0); m.scale.setScalar(.9+(n%3)*.06); const x=(n%4)*2-3,z=-15-Math.floor(n/4)*2; m.position.set(x,W.height(x,z),z); scene.add(m);
@@ -100,10 +106,10 @@ const V3={workers:[],list:[],
       w.m.position.set(w.x,W.height(w.x,w.z),w.z); tag(w.m,w.name,60,60,'#c9a23a');
     }
     if(S.qOn&&this.list.length&&this.list.every(e=>e.hp<=0)){ const c=80+S.q*40; S.coins+=c; S.xp+=100+S.q*40; S.q++; S.qOn=false; for(const e of this.list) enemies.splice(enemies.indexOf(e),1); this.list=[]; toast('جایزه مأموریت +'+c+' سکه','gold'); levelCheck(); save(); }
-    tag(hero,'آرمان',P.hp,maxHp(),'#d33');
+    hideTag(hero); /* جان قهرمان در نوار بالای صفحه است */
     for(const n of npcs) if(n.m) tag(n.m,n.name,100,100,'#39c');
     for(const s of A.soldiers) tag(s.m,s.d.name,s.hp,s.max,'#3a8');
-    for(const e of enemies) if(e.hp>0) tag(e.m,e.k.name,e.hp,e.k.hp,'#d33');
+    for(const e of enemies){ if(e.hp>0) tag(e.m,e.k.name,e.hp,e.k.hp,'#d33'); else hideTag(e.m); }
     if(A.wolf) tag(A.wolf.m,'زغال',A.wolf.hp,A.wolf.max(),'#e80');
     /* درِ دروازه‌ها: برای خودی‌ها باز می‌شود، هنگام حمله بسته است */
     const friends=[hero.position,...A.soldiers,...this.workers,...(A.wolf?[A.wolf]:[])];
