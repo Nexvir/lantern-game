@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>نمونه‌ی اتصال مپ ۲</title>
+<style>body{margin:0;overflow:hidden;background:#0c080b;color:#eee;font-family:Tahoma}#msg{position:fixed;top:12px;right:12px;background:#000a;padding:8px 12px}</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="msg">در حال بارگذاری…</div>
+<script type="module">
+import * as THREE from 'three';
+import { loadAshland, createAshlandAudio } from './ashland-loader.js';
+
+const msg = document.getElementById('msg');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 1300);
+const player = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1, 6, 12).translate(0, 0.9, 0), new THREE.MeshStandardMaterial({ color: 0xb07040 }));
+scene.add(player);
+const keys = {};
+let audio = null, yaw = 0;
+addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('pointermove', e => { if (e.buttons) yaw -= e.movementX * 0.005; });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+try {
+  const map2 = await loadAshland(scene, './ashland.glb', { lineup: false });
+  player.position.copy(map2.spawn);
+  msg.textContent = 'WASD حرکت · کشیدن ماوس چرخش · X حمله‌ی هیولاهای نزدیک';
+  addEventListener('keydown', e => {
+    keys[e.code] = true;
+    audio = audio || createAshlandAudio();
+    audio.resume();
+    if (e.code === 'KeyX' && !e.repeat) for (const m of map2.monstersNear(player.position, 30)) {
+      m.play('attack');
+      audio.play(m.info.voice, { pitch: m.info.pitch });
+    }
+  });
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    const k = 8 * dt / (Math.hypot(f, s) || 1);
+    if (f || s) map2.move(player.position, (-Math.sin(yaw) * f + Math.cos(yaw) * s) * k, (-Math.cos(yaw) * f - Math.sin(yaw) * s) * k);
+    map2.update(dt, player.position);
+    camera.position.set(player.position.x + Math.sin(yaw) * 11, player.position.y + 5, player.position.z + Math.cos(yaw) * 11);
+    camera.position.y = Math.max(camera.position.y, map2.heightAt(camera.position.x, camera.position.z) + 1);
+    camera.lookAt(player.position.x, player.position.y + 2, player.position.z);
+    renderer.render(scene, camera);
+  });
+} catch (err) {
+  console.error(err);
+  msg.textContent = 'خطا: ' + err.message + ' — این فایل باید با یک سرور محلی باز شود.';
+}
+</script>
+</body>
+</html>
