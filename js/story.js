@@ -53,6 +53,7 @@ function stageTarget(){
     case 'ch3_seal': return PLACES.quarry;
     case 'ch3_bridge': return PLACES.ruins;
     case 'ch3_camp': return PLACES.camp;
+    case 'ash_land': { const k=ASH.built&&ASH.monsters.find(m=>m.boss&&!m.dead); return k?{x:k.m.root.position.x,z:k.m.root.position.z}:PORTAL; }
     default: return null;
   }
 }
@@ -216,9 +217,9 @@ function enterPortal(){
   dialog('پرتال خاکستر','پرتال می‌درخشد و از آن سرمای خاکستری بیرون می‌آید. آن‌طرف، سرزمین خاکستر است؛ جایی که حمله‌ها از آن‌جا می‌آیند.',[{t:'قدم می‌گذارم.',f:()=>{ closeModal(); enterAshLand(); }},bye]);
 }
 function enterAshLand(){
-  setStage('ash_land');
-  /* جای بارگذاری نقشه‌ی سرزمین خاکستر: وقتی فایلش داده شود، این‌جا صحنه‌اش ساخته می‌شود */
-  say('صدایی از مه','(نقشه‌ی سرزمین خاکستر هنوز به این نسخه وصل نشده است.)');
+  if(S.stage!=='ash_land') setStage('ash_land');
+  /* مپ ۲ (سرزمین خاکستر) در js/ashland.js ساخته شده؛ پرتال واقعی ۱→۲ آن‌جاست */
+  ASH.enter();
 }
 /* نابودی پادشاه خاکستر: حمله‌های شبانه متوقف می‌شود */
 function ashKingSlain(){
@@ -227,7 +228,7 @@ function ashKingSlain(){
 function storyTick(){
   zoneTick();
   if(S.stage==='end2'){ S.nightly=true; setStage('nightly'); }
-  if(S.stage==='portal'&&!PORTAL) buildPortal();
+  if((S.stage==='portal'||S.stage==='ash_land')&&!PORTAL) buildPortal();
   if(PORTAL) PORTAL.disc.material.opacity=.3+.1*Math.sin(clock*3);
   if(S.portalReport&&!S.portalSeen&&!V.raid&&S.stage==='nightly'){ S.portalSeen=true; setStage('portal'); say('کارگر (بدو بدو آمده)','یک پورتال پیدا کردم! بالای کوه‌های برفی. خاکستری‌ها از همان‌جا می‌آمدند.'); }
   if(S.stage==='rebuild'&&S.village.walls&&S.village.barracks) setStage('recruit');
