@@ -5,7 +5,7 @@
    - این فایل لودر بالادست (ashland/ashland-loader.js) را روی r128 پیاده می‌کند:
      کلون اسکلت بدون SkeletonUtils، InstancedMesh از extras.inst، و emissive_strength از extras متریال.
    - مپ ۲ صحنه‌ی جدا دارد تا نور/مه/آسمان مپ ۱ دست‌نخورده بمانند؛ مبارزه و AI هیولاها این‌جاست (لودر فقط ارائه است). */
-const ASH={in:false,loading:false,built:false,scene:null,rt:null,audio:null,monsters:[],ret:null,zone:null,portal:null,lavaT:0,windT:3,heartT:0};
+const ASH={in:false,loading:false,built:false,scene:null,rt:null,audio:null,monsters:[],ret:null,zone:null,portal:null,lavaT:0,windT:3,heartT:0,mapImg:null};
 
 function ashCloneRig(source){
   /* جایگزین SkeletonUtils.clone برای r128: بعد از clone عمیق، استخوان‌های هر SkinnedMesh به نمونه‌های کلون‌شده وصل می‌شوند */
@@ -417,6 +417,7 @@ const ASH_STATS={
   cultist:{hp:65,sp:3.6,xp:70,coin:35}, king:{hp:950,sp:4.8,xp:1000,coin:500}
 };
 
+function ashMenuButtons(inAsh){ document.querySelectorAll('#menuBtns button').forEach(b=>{ if(['build','army','jobs'].includes(b.dataset.act)) b.style.display=inAsh?'none':''; }); }
 ASH.enter=function(){
   if(this.in||this.loading||!started) return;
   SFX.unlock();
@@ -437,6 +438,7 @@ ASH._build=function(g){
   this.scene=new THREE.Scene();
   this.rt=ashCreate(g,this.scene,{lineup:false});
   ashPrepare(g.scene);
+  this._makeMapImage();
   this.built=true; this.loading=false;
   /* پوشش مبارزه روی هیولاهای لودر */
   const df=.6+.2*(S.diff||2);
@@ -447,7 +449,7 @@ ASH._build=function(g){
       m, type:m.type, name:info.name||m.name||m.type, info,
       hp:maxHp, maxHp, dmg:Math.max(1,Math.round((info.dmg||10)*df)),
       range:info.range||5, heavy:!!info.heavy, voice:info.voice||'grunt', pitch:info.pitch||1,
-      speed:st.sp, r:info.r||.8, xp:st.xp, coin:st.coin,
+      speed:st.sp, r:(info.r||.8)*(m.scale>2?3:1), xp:st.xp, coin:st.coin, /* عنکبوت مادر پروتوتایپ بزرگ است */
       home:m.root.position.clone(), aggro:false, cool:1+Math.random()*2, strikeT:-1, swingPlayed:false,
       stun:0, lastHit:-99, gruntT:0, voiceCd:2+Math.random()*4, dead:false, deadT:0,
       boss:m.type==='king', gateBoss:!!m.boss,
@@ -455,6 +457,7 @@ ASH._build=function(g){
     };
   });
   if(S.ashDone){ const k=this.monsters.find(w=>w.boss); if(k){ k.dead=true; k.hp=0; k.m.dead=true; k.m.play('death',0); } }
+  this._stageSync();
   /* پرتال بازگشت، پشت نقطه‌ی ورود */
   const sp=this.rt.spawn, g2=new THREE.Group();
   g2.position.set(sp.x,this.rt.heightAt(sp.x,sp.z+7),sp.z+7);
@@ -467,9 +470,37 @@ ASH._build=function(g){
   if(SFX.ctx&&!this.audio) this.audio=ashCreateAudio(SFX.ctx,SFX.master||SFX.sfxBus);
   this._activate();
 };
+ASH._makeMapImage=function(){
+  /* تصویر نقشه از ارتفاعات GLB برای مینی‌مپ و پنل نقشه (مثل mapImg مپ ۱) */
+  const D=this.rt.data, c=document.createElement('canvas'); c.width=c.height=300;
+  const g=c.getContext('2d'), img=g.createImageData(300,300);
+  for(let j=0;j<300;j++) for(let i=0;i<300;i++){
+    const x=-400+i/299*800, z=-400+j/299*800, h=this.rt.heightAt(x,z);
+    let r,gr,b;
+    if(h<-1){ r=38; gr=52; b=58; } else if(h<1){ r=74; gr=58; b=44; } else if(h<4){ r=96; gr=76; b=56; } else if(h<8){ r=112; gr=94; b=74; } else { r=134; gr=126; b=114; }
+    const sd=1+Math.max(-.25,Math.min(.25,(this.rt.heightAt(x-6,z-6)-h)*-.05));
+    const k=(j*300+i)*4; img.data[k]=r*sd; img.data[k+1]=gr*sd; img.data[k+2]=b*sd; img.data[k+3]=255;
+  }
+  g.putImageData(img,0,0);
+  const tx=(x,z)=>[(x+400)/800*300,(z+400)/800*300];
+  g.strokeStyle='#ff5a1f'; g.lineWidth=Math.max(1,D.lavaWidth/800*300); g.lineCap='round';
+  for(const line of D.lava){ g.beginPath(); line.forEach((p,idx)=>{ const a=tx(p[0],p[1]); idx?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1]); }); g.stroke(); }
+  const wa=tx(D.water.x,D.water.z); g.fillStyle='rgba(60,110,130,.85)';
+  g.beginPath(); g.arc(wa[0],wa[1],D.water.r/800*300,0,7); g.fill();
+  this.mapImg=c;
+};
+ASH._stageSync=function(){
+  /* مرحله خاکستر بر اساس هیولاهای زنده همگام می‌شود (بار اول و ورود دوباره) */
+  if(S.ashDone||STAGE_ORDER.indexOf(S.stage)<STAGE_ORDER.indexOf('ash_land')) return;
+  const ogre=this.monsters.find(w=>!w.dead&&w.type==='ogre'), troll=this.monsters.find(w=>!w.dead&&w.type==='troll'), king=this.monsters.find(w=>!w.dead&&w.boss);
+  const want=ogre?'ash_gate':troll?'ash_bridge':king?'ash_king':'ash_land';
+  if(S.stage!==want) setStage(want);
+};
 ASH._activate=function(){
   this.ret={x:hero.position.x,z:hero.position.z,yaw:P.yaw,camYaw:cam.yaw};
   this.in=true;
+  if(typeof clearArrows==='function') clearArrows();
+  ashMenuButtons(true);
   this.scene.add(hero); /* آرمان به صحنه‌ی مپ ۲ می‌رود؛ صحنه‌ی مپ ۱ پشت سر می‌ماند */
   const sp=this.rt.spawn;
   hero.position.set(sp.x,sp.y,sp.z);
@@ -485,6 +516,8 @@ ASH._activate=function(){
 ASH.exit=function(){
   if(!this.in) return;
   this.in=false;
+  if(typeof clearArrows==='function') clearArrows();
+  ashMenuButtons(false);
   scene.add(hero);
   const r=this.ret||{x:2,z:12,yaw:Math.PI,camYaw:0};
   hero.position.set(r.x,W.height(r.x,r.z),r.z);
@@ -562,7 +595,11 @@ ASH._kill=function(w){
   w.m.play('death',.15);
   this._sound('death',{pos:w.m.root.position,pitch:w.pitch,volume:1,maxDist:80});
   if(P.target===w) P.target=null;
-  S.xp+=w.xp; S.coins+=w.coin;
+  S.xp+=w.xp; S.coins+=w.coin; S.ashKills=(S.ashKills||0)+1;
+  if(!S.ashDone&&STAGE_ORDER.indexOf(S.stage)>=STAGE_ORDER.indexOf('ash_gate')){
+    if(w.type==='ogre'&&S.stage==='ash_gate') setStage('ash_bridge');
+    else if(w.type==='troll'&&S.stage==='ash_bridge') setStage('ash_king');
+  }
   SFX.play('die');
   toast(w.name+' از پا افتاد (+'+w.coin+' سکه)');
   if(w.boss){ w.deadT=2.4; toast('پادشاه خاکستر افتاد!','gold'); shake=1; }
@@ -683,6 +720,19 @@ ASH.update=function(dt){
       }
     }
   }
+};
+ASH.openPanel=function(){
+  dialog('سرزمین خاکستر','این نقشه فقط برای دیدن است؛ هیچ تلپورتی ندارد. راه برگشت همان دروازه‌ای است که پشت سرت گذاشتی.',[{t:'بستن',f:closeModal}]);
+  const c=document.createElement('canvas'); c.id='map'; c.width=c.height=600; $('box').insertBefore(c,$('box').querySelector('.choices'));
+  const g=c.getContext('2d'), tx=(x,z)=>[(x+400)/800*600,(z+400)/800*600];
+  if(this.mapImg) g.drawImage(this.mapImg,0,0,600,600); else { g.fillStyle='#1c0f16'; g.fillRect(0,0,600,600); }
+  g.font='15px Tahoma'; g.textAlign='center'; g.fillStyle='#fff'; g.strokeStyle='rgba(0,0,0,.7)'; g.lineWidth=3;
+  for(const z of this.rt.data.zones){ const a=tx(z.x,z.z); g.strokeText(z.name,a[0],a[1]); g.fillText(z.name,a[0],a[1]); }
+  const dot=(x,z,col,r)=>{ const a=tx(x,z); g.fillStyle=col; g.beginPath(); g.arc(a[0],a[1],r,0,7); g.fill(); };
+  for(const w of this.monsters){ if(w.dead) continue; const pos=w.m.root.position; dot(pos.x,pos.z,w.boss?'#ffd23c':w.gateBoss?'#ff8f3a':(w.aggro?'#f22':'#a06048'),w.boss?6:3); }
+  if(this.portal) dot(this.portal.x,this.portal.z,'#ffb451',5);
+  const t=stageTarget(); if(t) dot(t.x,t.z,'#9fe8ff',6);
+  const a=tx(hero.position.x,hero.position.z); drawHeroArrow(g,a[0],a[1],12);
 };
 ASH.interaction=function(){
   if(!this.in||!this.portal) return null;

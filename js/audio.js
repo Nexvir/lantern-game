@@ -4,7 +4,7 @@
 const SFX={
   ctx:null,master:null,sfxBus:null,ambBus:null,usePack:false,
   muted:false,vol:.75,pack:{},noise:null,amb:null,timer:null,lastStep:0,lastAmbient:0,
-  packNames:['swing','hit','heavy','hurt','flame','ward','potion','pickup','lamp','howl','boss','level','ui','build','zone','wind','fire','night'],
+  packNames:['swing','bow','hit','heavy','hurt','flame','ward','potion','pickup','lamp','howl','boss','level','ui','build','zone','wind','fire','night'],
   init(){
     if(this.ctx) return;
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
@@ -104,6 +104,7 @@ const SFX={
     switch(name){
       case 'swing': { const h=!!opt; this.burst(h?.32:.18,h?.085:.055,'bandpass',h?1500:2100,.8,{to:h?320:520});
         if(h) this.tone(110,.2,'sine',.045,{to:60}); break; }
+      case 'bow': this.burst(.16,.09,'bandpass',820,.7,{to:2400,atk:.002}); this.tone(330,.13,'triangle',.05,{to:105,low:1200}); break;
       case 'hit': { const h=!!opt; this.burst(h?.22:.12,h?.11:.07,'lowpass',2800,1,{atk:.002});
         [430,690,1180,1720].forEach((f,i)=>this.tone(f*(h?.85:1),(h?.28:.16)/(i*.35+1),'triangle',.045/(i+1),{atk:.002,low:4200}));
         this.tone(h?72:105,h?.26:.16,'sine',h?.14:.09,{to:40}); break; }
