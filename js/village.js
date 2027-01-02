@@ -101,7 +101,7 @@ const canPay=c=>S.coins>=(c.coins||0)&&S.wood>=(c.wood||0)&&S.stone>=(c.stone||0
 const pay=c=>{ S.coins-=c.coins||0; S.wood-=c.wood||0; S.stone-=c.stone||0; };
 V.menu=function(){
   const opts=Object.keys(BUILDS).map(id=>{ const b=BUILDS[id],l=S.village[id]; if(l>=Math.min(b.max,UPGRADE_CAP)) return {t:b.name+' — کامل (سطح '+l+')',dis:true,f(){}};
-    const c=b.cost(l+1); return {t:b.name+' · سطح '+(l+1)+'\n'+costText(c)+' · '+b.desc,dis:!canPay(c)||!!V.raid,f:()=>{ pay(c); S.village[id]++; V.rebuild(id); if(id==='keep') V.integrity=V.maxIntegrity(); beep(440,.4,'square'); toast(b.name+' ساخته شد'); save(); V.menu(); }}; });
+    const c=b.cost(l+1); return {t:b.name+' · سطح '+(l+1)+'\n'+costText(c)+' · '+b.desc,dis:!canPay(c)||!!V.raid,f:()=>{ pay(c); S.village[id]++; V.rebuild(id); if(id==='keep') V.integrity=V.maxIntegrity(); SFX.play('build'); toast(b.name+' ساخته شد'); save(); V.menu(); }}; });
   opts.splice(0,0,{sec:'ساختمان‌ها'});
   if(S.village.market) opts.push({sec:'بازار'},{t:'خرید ۵ هیزم\n۳۰ سکه',dis:S.coins<30,f:()=>{ S.coins-=30; addRes('wood',5); save(); V.menu(); }},{t:'خرید ۵ سنگ\n۴۵ سکه',dis:S.coins<45,f:()=>{ S.coins-=45; addRes('stone',5); save(); V.menu(); }});
   opts.push({t:'بستن',cls:'ghost',f:closeModal});
@@ -115,7 +115,7 @@ V.startRaid=function(kind){
   const big={nightly:[...Array(5).fill('ashen'),...Array(2).fill('archer'),'hound','hound',...M],wolves:Array(3+S.diff*2).fill('wolfpack'),monsters:[...Array(9).fill('drowned'),'ogre','ogre',...M],army:[...Array(9).fill('ashen'),...Array(5).fill('archer'),'warlord',...M]};
   const comp=big[kind]||(kind==='siege'?['ashen','ashen','ashen','ashen','ashen','ashen','ashen','hound','hound','warlord',...M]:kind==='story'?['ashen','ashen','hound','hound','ashen']:['ashen','archer','hound','hound',...Array(Math.min(4,S.raids)).fill('ashen')]);
   comp.forEach((k,i)=>{ const r=WALL_R+22+(i%5)*4,q=a+((i%5)-2)*.06,e=spawn(k,Math.cos(q)*r,Math.sin(q)*r); e.raid=true; e.aggro=true; e.angle=a; list.push(e); });
-  V.raid={kind,list,a}; V.integrity=V.maxIntegrity(); beep(110,1.5,'sawtooth',.14);
+  V.raid={kind,list,a}; V.integrity=V.maxIntegrity(); SFX.play('raid');
   const dir={forest:'شمال',marsh:'شرق',ruins:'غرب',quarry:'جنوب'}[ROAD_KEYS[angs.indexOf(a)]];
   toast((({nightly:'🔥 حمله‌ی شبانه! ',wolves:'🐺 گلهٔ گرگ‌ها! ',monsters:'👹 لشکر هیولاها! ',army:'🔥 لشکر خاکستر! '})[kind]||'')+'⚔ حمله از دروازه '+dir+'! به روستا برگرد');
 };
@@ -123,7 +123,7 @@ V.endRaid=function(win){
   const r=V.raid; if(!r) return; V.raid=null;
   for(const e of r.list){ const i=enemies.indexOf(e); if(i>=0){ scene.remove(e.m); enemies.splice(i,1); } }
   for(const g of V.gates) g.hp=g.max;
-  if(win){ S.raids++; const c=60+S.raids*10; S.coins+=c; toast('روستا ایستاد! +'+c+' سکه'); beep(660,.8,'triangle'); storyRaidWon(r.kind); }
+  if(win){ S.raids++; const c=60+S.raids*10; S.coins+=c; toast('روستا ایستاد! +'+c+' سکه'); SFX.play('level'); storyRaidWon(r.kind); }
   else { S.nightStreak=0; const lost=Math.floor(S.coins*.3); S.coins-=lost; S.wood=Math.floor(S.wood*Math.min(.95,.7+(S.village.storage||0)*.08)); dialog('روستا غارت شد','مهاجمان '+lost+' سکه و مقداری هیزم بردند. دیوار و سرباز بیشتر بساز و دوباره آماده شو.',[{t:'باشد.',f:closeModal}]); }
   V.integrity=V.maxIntegrity(); save();
 };

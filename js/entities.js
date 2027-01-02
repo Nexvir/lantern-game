@@ -15,12 +15,17 @@ function humanoid(o){
 /* آرمان: داس‌نیزه و فانوس کمری */
 function makeHero(){
   const g=MODELS.make('armand')||humanoid({cloth:0x1f4a4d,cape:0x7a2e1d,hood:true}), u=g.userData;
-  const weapon=new THREE.Group(); weapon.position.set(0,-.8,.1); u.arms[0].add(weapon);
+  const weapon=new THREE.Group(); weapon.position.set(0,-.8,.1); weapon.scale.setScalar(.55) /* کوتاه‌تر: حدود ۷۵٪ قد آرمان */; u.arms[0].add(weapon); /* کوچک‌تر تا متناسب با قد آرمان شود */
   const shaft=mesh(cyl(.05,.05,2.4,5),mat(0x6a4a30,{tex:'wood'}),0,0,.7,weapon); shaft.rotation.x=Math.PI/2;
   const blade=mesh(box(.06,.55,.22),mat(0xd8dde2,{tex:'metal',metal:.9,rough:.5}),0,-.22,1.9,weapon); blade.rotation.x=-.5;
+  /* کمان آرمان: روی دست چپ؛ با گرفتن کمان در مأموریت نمایان می‌شود (syncBow در main.js) */
+  const bow=new THREE.Group(); bow.position.set(0,-.88,.14); bow.rotation.y=-Math.PI/2; bow.scale.setScalar(1.3); bow.visible=false; u.arms[1].add(bow);
+  const bowArc=mesh(new THREE.TorusGeometry(.62,.035,6,22,Math.PI*1.05),mat(0x6a4a30,{tex:'wood'}),0,0,0,bow); bowArc.rotation.z=-Math.PI*1.05/2;
+  mesh(cyl(.012,.012,1.16,4),mat(0xd8cdb8,{tex:null}),-.05,0,0,bow);
+  const grip=mesh(cyl(.045,.045,.3,6),mat(0x4a3520,{tex:'wood'}),.58,0,0,bow); grip.rotation.z=Math.PI/2;
   const lamp=mesh(box(.24,.32,.24),new THREE.MeshBasicMaterial({color:0xffcf6a}),.55,.95,.1,u.body); if(MODELS.src.armand) lamp.visible=false; /* فانوس خود مدل است */
   const light=new THREE.PointLight(0xffb451,1,24,1.6); light.position.set(.7,1.6,.4); g.add(light);
-  u.weapon=weapon; u.light=light; u.lamp=lamp; return g;
+  u.weapon=weapon; u.light=light; u.lamp=lamp; u.bow=bow; return g;
 }
 function beast(color,eye){
   const g=new THREE.Group(), body=new THREE.Group(); g.add(body); const m=mat(color,{tex:'fur'});
